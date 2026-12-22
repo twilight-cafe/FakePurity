@@ -1,0 +1,8 @@
+{
+  "code": "kTrainingFailed",
+  "description": "training could not produce a usable model",
+  "http": 422,
+  "number": 2001,
+  "reason": "requires a fit that fails after validation",
+  "retryable": false
+}

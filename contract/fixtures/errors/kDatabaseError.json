@@ -1,0 +1,8 @@
+{
+  "code": "kDatabaseError",
+  "description": "a SQLite operation failed; the request may be retried",
+  "http": 500,
+  "number": 1005,
+  "reason": "requires a broken SQLite file",
+  "retryable": true
+}

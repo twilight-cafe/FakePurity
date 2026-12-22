@@ -1,0 +1,79 @@
+{
+  "command": "commit",
+  "workspace": "fx-commit",
+  "files": [
+    {
+      "target": "data",
+      "name": "prices.csv",
+      "path": "datasets/prices.csv"
+    }
+  ],
+  "setup": [
+    {
+      "command": "preprocess",
+      "args": {
+        "workspace": "fx-commit",
+        "source": "prices.csv",
+        "label": "next_day_up",
+        "ids": [
+          "symbol"
+        ],
+        "steps": [
+          {
+            "type": "sort",
+            "params": {
+              "by": [
+                "date",
+                "symbol"
+              ]
+            }
+          },
+          {
+            "type": "split",
+            "params": {
+              "split": {
+                "by": "column",
+                "column": "part",
+                "assign": {
+                  "train": "train",
+                  "verify": "verify",
+                  "test": "test"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "command": "train",
+      "args": {
+        "workspace": "fx-commit",
+        "library": "lightgbm",
+        "algorithm": "gbdt",
+        "seed": 3,
+        "params": {
+          "n_estimators": 5,
+          "num_leaves": 3
+        }
+      }
+    }
+  ],
+  "args": {
+    "workspace": "fx-commit",
+    "mode": "all"
+  },
+  "expect": {
+    "ok": true,
+    "status": 200,
+    "has": [
+      "committed",
+      "committed_count",
+      "mode",
+      "text"
+    ],
+    "non_empty": [
+      "committed"
+    ]
+  }
+}

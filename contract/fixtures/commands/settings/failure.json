@@ -1,0 +1,13 @@
+{
+  "args": {
+    "action": "get",
+    "workspace": "settings-absent"
+  },
+  "command": "settings",
+  "expect": {
+    "error": "kNotFound",
+    "message": "workspace 'settings-absent' does not exist",
+    "ok": false,
+    "status": 404
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "args": 5,
+  "command": "diagnose",
+  "expect": {
+    "error": "kInvalidArgument",
+    "message": "args for command 'diagnose' must be a JSON object",
+    "ok": false,
+    "status": 400
+  }
+}

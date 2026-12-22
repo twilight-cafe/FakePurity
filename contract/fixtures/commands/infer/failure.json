@@ -1,0 +1,13 @@
+{
+  "args": {
+    "table": "train",
+    "workspace": "default"
+  },
+  "command": "infer",
+  "expect": {
+    "error": "kInvalidArgument",
+    "message": "this workspace has no committed models",
+    "ok": false,
+    "status": 400
+  }
+}

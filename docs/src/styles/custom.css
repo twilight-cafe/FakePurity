@@ -1,0 +1,7 @@
+/* Keep identifiers in the first table column on one line: a command or type name
+   split at a hyphen ("hyper-" / "search") is harder to scan than a table that
+   scrolls horizontally on a narrow viewport. */
+.sl-markdown-content table > thead > tr > th:first-child,
+.sl-markdown-content table > tbody > tr > td:first-child code {
+  white-space: nowrap;
+}

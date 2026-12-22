@@ -1,0 +1,88 @@
+---
+title: 常见问题
+description: 端口、CUDA、缺失特征、提交、窗口、标签、搜索与部署的常见疑问。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 端口被占用怎么办？
+
+`--port 0` 让系统分配，实际端口在启动横幅里：
+
+```bash
+python -m fakedream --port 0 --data-root ./fd_data
+# {"event":"ready","host":"127.0.0.1","port":53142,...}
+```
+
+## 为什么第二个进程启动失败？
+
+同一数据根只允许一个进程写（`fd_data/fakedream.lock`）。要么复用已经在跑的服务，
+要么给新进程一个不同的 `--data-root`。
+
+## 训练报 "the input is missing feature columns" 怎么办？
+
+上传的推理文件缺少训练时的特征列。错误信息会列出缺哪几列；窗口模型还需要 `window − 1`
+行历史，或者设置 `teacher_forcing=false` 走自回归。最稳的做法是让新文件包含与训练时相同的
+原始列，剩下的交给步骤链重放。
+
+## 为什么 `commit` 之后还有未提交的模型？
+
+`commit` 只是打标记，不会删除文件。未提交的模型仍会出现在列表里，但**不能参与推理**（显式指定
+`model_hashes` 也不行），除非先提交；不需要时可在评估页删除。用 `?committed=1` 只看已提交的。
+
+## `window` 设多大？
+
+先看数据的周期性：`window` 至少要覆盖一个预测依赖的窗口（例如 3~10 行）。窗口越大，
+train 行数越少（`m − N + 1`），并且 verify/test 需要 `N − 1` 行热身。数据少时优先减小窗口，
+而不是硬凑。
+
+## 为什么 verify/test 行数比 train 多？
+
+窗口化后 train 会丢掉前 `N − 1` 行（没有历史），而 verify/test 有热身块（训练集尾部或借用模型），
+所以仍是 `m` 行。这是预期行为。
+
+## 标签有空值会怎样？
+
+训练会直接拒绝，并报出是哪个切分、多少行。空值不会变成 `nan` 类。预处理里用
+`filter` / `dropna` / `fill_missing` 处理即可：
+
+```json
+{"type": "dropna", "params": {"subset": ["next_day_up"]}}
+```
+
+## 目标编码能用在分类标签上吗？
+
+可以。`encode method=target` 会先按标签词表次序把类别编码成 0..k−1，再按类别取平滑均值，
+等价于「该类获胜的比例」，不会产生 NaN。
+
+## 搜索很慢 / 一直跑？
+
+- 默认空间已按默认值收窄；仍嫌慢就用 `space` 显式给 `min` / `max` / `step`；
+- 用 `time_limit_seconds` 设墙钟上限；
+- 网格搜索在参数多时格点很大，预算会被截断，但每个点仍要拟合一次；
+- torch 算法把 `epochs` 搜得很大时最耗时，先用手写参数调通再搜。
+
+## `log_loss` 是越大越好吗？
+
+不是。它是唯一「越小越好」的指标，搜索内部按最小化处理；`history` 与 `best.score` 里仍是原始
+`log_loss` 值。
+
+## 删不掉工作区？
+
+内容非空时 `DELETE` 返回 409，需要 `?force=1`：
+
+```bash
+curl -X DELETE "$BASE/v1/workspaces/demo?force=1"
+```
+
+默认工作区同样需要 `force=1`。
+
+## 可以把文档站部署到 `/doc` 吗？
+
+可以。`doc/astro.config.mjs` 里打开 `base: '/doc'`，然后 `npm run build`，把 `doc/dist`
+放到服务器的 `/doc` 路径下即可。默认不设置 `base`，构建产物直接挂在站点根路径。
+
+<Aside type="tip" title="还有问题？">
+  先看任务日志 `fd_data/workspaces/<name>/log/<job-id>.ndjson` 和
+  `GET /v1/workspaces/<name>/jobs` 里的 `error_code`，再看[错误与状态码](/reference/errors/)。
+</Aside>

@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FakeDream · 高级模式</title>
+    <meta name="description" content="FakeDream 高级模式：创建工作区、数据准备、3D 交易日切片、训练、评估、推理与报告。" />
+    <script>
+      ;(function () {
+        if (new URLSearchParams(location.search).get('from') !== 'knot') return
+        document.documentElement.classList.add('is-arriving')
+      })()
+    </script>
+    <link rel="stylesheet" href="../showcase-3d/assets/showcase-3d.css" />
+    <link rel="stylesheet" href="./advanced.css?v=20261103b" />
+    <link rel="stylesheet" href="../site-overrides.css?v=20261030h" />
+    <link rel="stylesheet" href="../page-transition.css?v=20261025e" />
+    <link rel="stylesheet" href="../v3-panel.css?v=20261030a" />
+  </head>
+  <body class="adv-body">
+    <img class="adv-bg" id="adv-bg" src="../showcase-3d/assets/candle-bg.png" alt="" aria-hidden="true" />
+    <div class="adv-vignette" aria-hidden="true"></div>
+
+    <header class="adv-top">
+      <div class="adv-brand">
+        <a class="adv-home" href="../start-ui/knot/index.html?intro=0" aria-label="返回开始页">← 开始页</a>
+        <img class="adv-logo" src="../showcase-3d/assets/knot-mark.png" alt="" aria-hidden="true" />
+        <b class="adv-name">Fakedream</b>
+        <span class="adv-brand__sub">高级模式</span>
+      </div>
+      <div class="adv-meta">
+        <span id="adv-counter">01 / 09</span>
+        <span class="adv-counter-label" id="adv-counter-label">创建工作区</span>
+        <span class="adv-badge">本地后端 · 已连接</span>
+      </div>
+    </header>
+
+    <main class="adv-main">
+      <!-- 01 · 创建工作区 ------------------------------------------------ -->
+      <section class="adv-screen" data-step="workspace" data-index="1">
+        <div class="adv-panel">
+          <div class="adv-kicker">01 / 工作区 <span class="en">WORKSPACE</span></div>
+          <h1 class="adv-title">创建工作区 <span class="en">WORKSPACE</span></h1>
+          <p class="adv-line">
+            工作区是这个实验的容器：数据、交接库、模型和推理结果都放进同一个目录。
+            先建一个，再进入数据准备。
+          </p>
+
+          <div class="adv-grid">
+            <div class="adv-card">
+              <div class="adv-card__head">
+                <h2 class="adv-card__title">新工作区 <span class="en">NEW</span></h2>
+                <span class="adv-faint">创建</span>
+              </div>
+              <div class="adv-field">
+                <label for="workspace-name">名称 <span class="en">name</span>（A-Z a-z 0-9 _ -）</label>
+                <input class="adv-input" id="workspace-name" value="csi300" autocomplete="off" />
+              </div>
+              <div class="adv-field">
+                <label for="workspace-desc">描述 <span class="en">description</span></label>
+                <input class="adv-input" id="workspace-desc" value="" placeholder="可选描述" autocomplete="off" />
+              </div>
+              <div class="adv-row">
+                <button class="adv-button adv-button--primary" id="create-workspace" type="button">创建工作区 <span class="en">CREATE</span></button>
+                <span class="adv-faint" id="workspace-status" role="status" aria-live="polite"></span>
+              </div>
+              <div class="adv-field" style="margin-top: 14px; border-top: 1px solid rgba(190,196,188,.12); padding-top: 12px">
+                <label for="workspace-existing">已有工作区 <span class="en">EXISTING</span></label>
+                <div class="adv-row">
+                  <select class="adv-select" id="workspace-existing" style="min-width: 180px; flex: 1"></select>
+                  <button class="adv-button" id="switch-workspace" type="button" disabled>切换 <span class="en">SWITCH</span></button>
+                </div>
+                <span class="adv-faint" id="switch-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+
+            <div class="adv-card adv-card--paper">
+              <div class="adv-card__head">
+                <h2 class="adv-card__title" id="workspace-card-name">—</h2>
+                <span class="adv-faint" id="workspace-card-stage">后端工作区</span>
+              </div>
+
+              <div class="adv-cube-wrap" aria-hidden="true">
+                <div class="adv-cube" id="workspace-cube">
+                  <div class="adv-cube__body">
+                    <div class="adv-cube__face is-front">
+                      <span class="adv-cube__k">工作区</span>
+                      <b id="cube-workspace-name">csi300</b>
+                      <small>已有数据</small>
+                    </div>
+                    <div class="adv-cube__face is-right">
+                      <span class="adv-cube__k">数据</span>
+                      <b id="workspace-rows">0</b>
+                      <small>行</small>
+                    </div>
+                    <div class="adv-cube__face is-top">
+                      <span class="adv-cube__k">工作区</span>
+                      <b>01</b>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="adv-faint" style="margin: 0 0 12px; line-height: 1.7">
+                <span id="workspace-shape">—</span> · 下一交易日方向预测 · <span id="workspace-stage-label">等待工作区</span>
+              </p>
+              <dl class="adv-list">
+                <li><span>阶段</span><b id="workspace-stage">—</b></li>
+                <li><span>数据集</span><b id="workspace-datasets">0</b></li>
+                <li><span>交接库</span><b id="workspace-handoff">0</b></li>
+                <li><span>模型</span><b id="workspace-models">0</b></li>
+              </dl>
+            </div>
+          </div>
+
+          <div class="adv-actions">
+            <a class="adv-button" href="../start-ui/knot/index.html?intro=0">← 开始页 <span class="en">HOME</span></a>
+            <div class="adv-actions__right">
+              <a class="adv-button" id="enter-flow" href="../showcase-3d/flow/index.html?from=workspace" hidden>
+                进入数据准备 →
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 · 训练参数 -------------------------------------------------- -->
+            <section class="adv-screen" data-step="train" data-index="5" hidden>
+        <div class="adv-panel">
+          <div class="adv-kicker">05 / 训练参数 <span class="en">TRAINING</span></div>
+          <h1 class="adv-title">训练参数 <span class="en">TRAINING</span></h1>
+          <p class="adv-line">数据准备已经完成。用默认参数训练基线，也可以改种子、算法和搜索空间。</p>
+
+          <div class="adv-three">
+            <div class="adv-col adv-col--left">
+              <div class="adv-card adv-card--fill">
+                <div class="adv-seg adv-seg--small" id="train-mode" role="tablist" aria-label="训练模式">
+                  <button class="is-active" type="button" data-train-mode="single" role="tab" aria-selected="true">单次训练 <span class="en">SINGLE</span></button>
+                  <button type="button" data-train-mode="batch" role="tab" aria-selected="false">批量训练 <span class="en">BATCH</span></button>
+                </div>
+                <div class="adv-search-toggle-row">
+                  <label class="adv-search-toggle">
+                    <input id="search-enabled" type="checkbox" />
+                    <span>是否超参搜索</span>
+                  </label>
+                  <button class="adv-text-button" id="search-debug" type="button" hidden>超参搜索调试</button>
+                </div>
+                <div class="adv-col-tabs" id="train-pane-tabs">
+                  <button class="is-active" type="button" data-train-pane="base">基础 <span class="en">BASE</span></button>
+                  <button type="button" data-train-pane="algo">算法 <span class="en">ALGO</span></button>
+                  <button type="button" data-train-pane="data">数据 <span class="en">DATA</span></button>
+                  <button type="button" data-train-pane="search" hidden>搜索 <span class="en">SEARCH</span></button>
+                  <button type="button" data-train-pane="batch" hidden>批量 <span class="en">BATCH</span></button>
+                </div>
+
+                <div class="adv-pane is-active" data-train-pane="base">
+                  <div class="adv-field">
+                    <label for="train-library">库 <span class="en">library</span></label>
+                    <select class="adv-select" id="train-library">
+                      <option value="mlpack">mlpack</option>
+                      <option value="xgboost">xgboost</option>
+                      <option value="lightgbm">lightgbm</option>
+                      <option value="stl">stl</option>
+                      <option value="fgdeep">fgdeep</option>
+                      <option value="baseline">baseline</option>
+                      <option value="prophet">prophet</option>
+                    </select>
+                  </div>
+                  <div class="adv-field">
+                    <label for="train-algorithm">算法 <span class="en">algorithm</span></label>
+                    <select class="adv-select" id="train-algorithm">
+                      <option value="logistic_regression">logistic_regression</option>
+                    </select>
+                  </div>
+                  <div class="adv-field">
+                    <label for="train-seed">随机种子 <span class="en">seed</span></label>
+                    <input class="adv-input" id="train-seed" value="42" inputmode="numeric" />
+                  </div>
+                </div>
+
+                <div class="adv-pane" data-train-pane="algo">
+                  <div class="adv-pager">
+                    <button type="button" id="param-prev" aria-label="上一组参数">‹</button>
+                    <span id="param-page">参数 1 / 1</span>
+                    <button type="button" id="param-next" aria-label="下一组参数">›</button>
+                  </div>
+                  <div class="adv-params" id="train-params"></div>
+                </div>
+
+                <div class="adv-pane" data-train-pane="data">
+                  <div class="adv-params adv-params--dense" id="train-options">
+                    <div class="adv-param-field">
+                      <label for="train-threads">线程 <span class="en">threads</span></label>
+                      <input class="adv-input" id="train-threads" value="0" inputmode="numeric" />
+                    </div>
+                    <div class="adv-param-field">
+                      <label for="train-train-table">训练表 <span class="en">train-table</span></label>
+                      <input class="adv-input" id="train-train-table" value="train" />
+                    </div>
+                    <div class="adv-param-field">
+                      <label for="train-verify-table">验证表 <span class="en">verify-table</span></label>
+                      <input class="adv-input" id="train-verify-table" value="verify" />
+                    </div>
+                    <div class="adv-param-field">
+                      <label for="train-test-table">测试表 <span class="en">test-table</span></label>
+                      <input class="adv-input" id="train-test-table" value="test" />
+                    </div>
+                    <div class="adv-param-field">
+                      <label for="train-group-column">分组列 <span class="en">group-column</span></label>
+                      <input class="adv-input" id="train-group-column" value="date" />
+                    </div>
+                    <div class="adv-param-field">
+                      <label for="train-group-by">分组方式 <span class="en">group-by</span></label>
+                      <select class="adv-select" id="train-group-by">
+                        <option value="year">year</option>
+                        <option value="quarter">quarter</option>
+                        <option value="value">value</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="adv-pane" data-train-pane="search">
+                  <div class="adv-search-grid adv-search-grid--side">
+                    <div class="adv-field">
+                      <label for="search-strategy">策略 <span class="en">strategy</span></label>
+                      <select class="adv-select" id="search-strategy">
+                        <option value="grid">网格 · grid</option>
+                        <option value="random">随机 · random</option>
+                        <option value="annealing">退火 · annealing</option>
+                      </select>
+                    </div>
+                    <div class="adv-field">
+                      <label for="search-metric">排序指标 <span class="en">metric</span></label>
+                      <select class="adv-select" id="search-metric">
+                        <option value="balanced_accuracy">平衡准确率 · balanced_accuracy</option>
+                        <option value="accuracy">准确率 · accuracy</option>
+                        <option value="f1_macro">宏 F1 · f1_macro</option>
+                        <option value="precision_macro">宏精确率 · precision_macro</option>
+                        <option value="recall_macro">宏召回率 · recall_macro</option>
+                      </select>
+                    </div>
+                    <div class="adv-field">
+                      <label for="search-max-trials">最大候选 <span class="en">max-trials</span></label>
+                      <input class="adv-input" id="search-max-trials" value="24" inputmode="numeric" />
+                    </div>
+                    <div class="adv-field">
+                      <label for="search-seed">随机种子 <span class="en">seed</span></label>
+                      <input class="adv-input" id="search-seed" value="0" inputmode="numeric" />
+                    </div>
+                    <div class="adv-field">
+                      <label for="search-threads">线程 <span class="en">threads</span></label>
+                      <input class="adv-input" id="search-threads" value="0" inputmode="numeric" />
+                    </div>
+                    <div class="adv-field">
+                      <label for="search-train-table">训练表 <span class="en">train-table</span></label>
+                      <input class="adv-input" id="search-train-table" value="train" />
+                    </div>
+                    <div class="adv-field">
+                      <label for="search-verify-table">验证表 <span class="en">verify-table</span></label>
+                      <input class="adv-input" id="search-verify-table" value="verify" />
+                    </div>
+                  </div>
+                  <div id="search-strategy-params" class="adv-strategy-params"></div>
+                </div>
+
+                <div class="adv-pane" data-train-pane="batch">
+                  <p class="adv-faint" style="margin: 0 0 8px">一次训练多个算法，全部进入模型候选池；仍需在评估页提交。</p>
+                  <div class="adv-batch-list" id="batch-options"></div>
+                  <button class="adv-text-button adv-batch-more-toggle" id="batch-more-toggle" type="button" aria-expanded="false" aria-controls="batch-more-options">更多算法</button>
+                  <div class="adv-batch-list adv-batch-list--more" id="batch-more-options" hidden></div>
+                  <div class="adv-field">
+                    <label for="batch-seed">随机种子 <span class="en">seed</span></label>
+                    <input class="adv-input" id="batch-seed" value="42" inputmode="numeric" />
+                  </div>
+                  <button class="adv-button adv-button--primary" id="batch-run" type="button" style="margin-top: 4px">开始批量训练 <span class="en">BATCH</span> →</button>
+                  <p class="adv-faint" id="batch-status" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="adv-col adv-col--center">
+              <div class="adv-card adv-lattice-card adv-card--fill">
+                <div class="adv-card__head">
+                  <h2 class="adv-card__title">参数塔 <span class="en">PARAMETER TOWER</span></h2>
+                  <span class="adv-faint" id="train-center-label">单次训练</span>
+                </div>
+                <canvas id="lattice-canvas" width="760" height="300" aria-hidden="true"></canvas>
+                <div class="adv-3d-caption">库 → 算法 → 种子 · 金色节点为当前组合</div>
+                <div class="adv-center-note">
+                  <span class="adv-faint" id="train-summary-label">单次训练 · mlpack / logistic_regression</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="adv-col adv-col--right">
+              <div class="adv-card adv-card--paper adv-card--fill" id="train-data-card">
+                <div class="adv-card__head">
+                  <h2 class="adv-card__title">数据源 <span class="en">HANDOFF</span></h2>
+                  <span class="adv-faint" id="train-data-workspace-label">csi300</span>
+                </div>
+                <dl class="adv-list">
+                  <li><span>工作区 <span class="en">workspace</span></span><b id="train-data-workspace">csi300</b></li>
+                  <li><span>数据集 <span class="en">dataset</span></span><b id="train-data-name">—</b></li>
+                  <li><span>切分 <span class="en">split</span></span><b id="train-data-split">—</b></li>
+                  <li><span>标签 <span class="en">label</span></span><b id="train-data-label">—</b></li>
+                  <li><span>交接库 <span class="en">handoff</span></span><b id="train-data-handoff">—</b></li>
+                </dl>
+                <div class="adv-pipeline">
+                  <span class="is-done">上传</span>
+                  <span class="is-done">预处理</span>
+                  <span class="is-done">3D 展示</span>
+                  <span class="is-current">训练</span>
+                </div>
+                <button class="v3-entry-bar" data-v3-open="train" type="button">
+                  <span><b>全部训练参数</b><small>参数 · threads · device · 全部算法选项</small></span>
+                  <span class="v3-entry-bar__arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+
+              <div class="adv-search-panel adv-card--fill" id="train-search" hidden>
+                <div class="adv-card">
+                  <div class="adv-card__head">
+                    <h2 class="adv-card__title">搜索空间 <span class="en">SEARCH SPACE</span></h2>
+                    <span class="adv-faint" id="search-trainer-label">HYPER-SEARCH</span>
+                  </div>
+                  <div class="adv-col-tabs" id="search-pane-tabs">
+                    <button class="is-active" type="button" data-search-pane="space">空间 <span class="en">SPACE</span></button>
+                    <button type="button" data-search-pane="result">结果 <span class="en">RESULT</span></button>
+                  </div>
+                  <div class="adv-pane is-active" data-search-pane="space">
+                    <div class="adv-pager">
+                      <button type="button" id="axis-prev" aria-label="上一组轴">‹</button>
+                      <span id="axis-page">轴 1 / 1</span>
+                      <button type="button" id="axis-next" aria-label="下一组轴">›</button>
+                    </div>
+                    <div id="search-space-rows" class="adv-space-rows"></div>
+                    <div class="adv-space-preview">
+                      <span class="adv-faint">空间 JSON</span>
+                      <pre id="search-preview"></pre>
+                    </div>
+                    <div class="adv-search-actions">
+                      <button class="adv-button adv-button--primary" id="run-search" type="button">开始搜索 <span class="en">SEARCH</span></button>
+                      <span class="adv-faint" id="search-status" role="status" aria-live="polite"></span>
+                    </div>
+                  </div>
+                  <div class="adv-pane" data-search-pane="result" hidden>
+                    <div class="adv-search-results" id="search-results" hidden>
+                      <div id="search-result-summary" class="adv-search-summary"></div>
+                      <div class="adv-result-table-wrap">
+                        <table class="adv-table adv-search-table">
+                          <thead><tr><th>#</th><th>参数</th><th>得分</th></tr></thead>
+                          <tbody id="search-result-rows"></tbody>
+                        </table>
+                      </div>
+                      <div class="adv-search-actions">
+                        <button class="adv-button" id="use-search-best" type="button">用赢家进入评估 <span class="en">EVALUATE</span></button>
+                        <span class="adv-faint">赢家不会自动提交。</span>
+                      </div>
+                    </div>
+                    <p class="adv-faint">搜索结果会出现在这里；搜索只读训练 / 验证，不读测试。</p>
+                  </div>
+                  <button class="v3-entry-bar" data-v3-open="search" type="button">
+                    <span><b>高级搜索</b><small>7 种策略 · space · options · 时间限制</small></span>
+                    <span class="v3-entry-bar__arrow" aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="adv-actions">
+            <a class="adv-button" href="../showcase-3d/flow/index.html?from=workspace">← 数据准备 <span class="en">BACK</span></a>
+            <div class="adv-actions__right">
+              <button class="adv-button adv-button--primary" id="start-training" type="button">开始训练 <span class="en">TRAIN</span> →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+<!-- 06 · 训练中 ---------------------------------------------------- -->
+      <section class="adv-screen" data-step="progress" data-index="6" hidden>
+        <div class="adv-panel">
+          <div class="adv-kicker">06 / 训练中 <span class="en">TRAINING</span></div>
+          <h1 class="adv-title">训练中 <span class="en">TRAINING</span></h1>
+          <p class="adv-line">训练命令同步执行；这里把进度和阶段日志做成可读的动画。</p>
+
+          <div class="adv-kpis">
+            <div class="adv-kpi"><span class="adv-kpi__v" id="progress-pct">0%</span><span class="adv-kpi__k">进度 <span class="en">PROGRESS</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="progress-library">mlpack</span><span class="adv-kpi__k">库 <span class="en">LIBRARY</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="progress-algorithm">logistic_regression</span><span class="adv-kpi__k">算法 <span class="en">ALGORITHM</span></span></div>
+          </div>
+
+          <div class="adv-progress-grid">
+            <div class="adv-epoch">
+              <canvas id="epoch-canvas" width="520" height="360" aria-hidden="true"></canvas>
+              <div class="adv-epoch__legend">
+                <span><i class="is-data"></i>数据 <span class="en">DATA</span></span>
+                <span><i class="is-train"></i>训练 <span class="en">TRAIN</span></span>
+                <span><i class="is-write"></i>写入 <span class="en">WRITE</span></span>
+              </div>
+            </div>
+
+            <p class="adv-progress-wait" id="progress-wait" hidden>快了</p>
+
+            <div class="adv-progress-side">
+              <div class="adv-progress">
+                <div class="adv-progress__bar"><span class="adv-progress__fill" id="progress-fill"></span></div>
+                <div class="adv-progress__meta"><span id="progress-stage">读取交接库</span><span id="progress-workspace">训练</span></div>
+              </div>
+
+              <div class="adv-batch-progress" id="batch-progress" hidden></div>
+
+              <ul class="adv-log" id="train-log">
+                <li class="is-active">读取 preprocessed/handoff.sqlite</li>
+                <li id="train-log-model">训练 mlpack / logistic_regression</li>
+                <li>写模型与任务记录</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="adv-actions" id="progress-actions" hidden>
+            <span class="adv-faint">训练结算已关闭，可以继续评估候选模型。</span>
+            <div class="adv-actions__right">
+              <button class="adv-button adv-button--primary" data-next="evaluate" type="button">评估 / 提交 <span class="en">EVALUATE</span> →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07 · 评估 / 提交 ---------------------------------------------- -->
+      <section class="adv-screen" data-step="evaluate" data-index="7" hidden>
+        <div class="adv-panel">
+          <div class="adv-kicker">07 / 评估 <span class="en">EVALUATE</span></div>
+          <h1 class="adv-title">评估 / 提交 <span class="en">EVALUATE / COMMIT</span></h1>
+          <p class="adv-line">用验证集判断模型，确认后把模型提交为这次高级模式的正式产物。</p>
+
+          <div class="adv-kpis">
+            <div class="adv-kpi"><span class="adv-kpi__v" id="eval-accuracy">—</span><span class="adv-kpi__k">准确率 <span class="en">ACCURACY</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="eval-auc">—</span><span class="adv-kpi__k">曲线下面积 <span class="en">AUC</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="eval-rows">—</span><span class="adv-kpi__k">验证行 <span class="en">VERIFY ROWS</span></span></div>
+          </div>
+
+          <div class="adv-three">
+          <div class="adv-col adv-col--left">
+          <div class="adv-card adv-model-pool">
+            <div class="adv-card__head">
+              <h2 class="adv-card__title">模型候选池 <span class="en">MODEL POOL</span></h2>
+              <span class="adv-faint" id="model-pool-meta">模型 · 仅验证集</span>
+            </div>
+            <div class="adv-model-toolbar">
+              <span class="adv-faint">只比较验证集；测试指标留在最终报告。</span>
+              <span class="adv-faint" id="model-pool-count"></span>
+              <span class="adv-faint adv-hidden-note" id="model-pool-hidden"></span>
+            </div>
+            <div class="adv-model-table-wrap">
+              <table class="adv-table adv-model-table">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>模型 <span class="en">MODEL</span></th>
+                    <th>库 / 算法 <span class="en">LIBRARY / ALGORITHM</span></th>
+                    <th>搜索编号 <span class="en">SEARCH_ID</span></th>
+                    <th>准确率 <span class="en">ACC</span></th>
+                    <th>平衡率 <span class="en">BAL</span></th>
+                    <th>宏 F1 <span class="en">F1</span></th>
+                    <th>状态 <span class="en">STATUS</span></th>
+                  </tr>
+                </thead>
+                <tbody id="model-pool-rows"></tbody>
+              </table>
+            </div>
+          </div>
+          </div>
+          <div class="adv-col adv-col--center">
+            <div class="adv-card adv-card--fill adv-gravity-card">
+              <div class="adv-card__head"><h2 class="adv-card__title">模型重力场 <span class="en">MODEL GRAVITY</span></h2><span class="adv-faint" id="gravity-count">—</span></div>
+              <div class="adv-gravity-wrap">
+                <canvas id="model-gravity-canvas" width="760" height="500" aria-hidden="true"></canvas>
+                <div class="adv-gravity-caption">预置模型已经在池中 · 新训练模型从上方落入 · 形状随机</div>
+              </div>
+              <div class="adv-gravity-legend">
+                <span><i class="is-preset"></i>预置</span>
+                <span><i class="is-single"></i>单次</span>
+                <span><i class="is-batch"></i>批量</span>
+                <span><i class="is-search"></i>搜索</span>
+              </div>
+            </div>
+          </div>
+          <div class="adv-col adv-col--right">
+            <div class="adv-card adv-card--paper adv-select-card adv-card--fill">
+              <div class="adv-card__head"><h2 class="adv-card__title">取优 / 提交 <span class="en">SELECT / COMMIT</span></h2><span class="adv-faint">选择模型</span></div>
+              <div class="adv-seg adv-seg--small" id="select-mode" role="tablist" aria-label="取优方式">
+                <button class="is-active" type="button" data-select-mode="manual" role="tab" aria-selected="true">手动 <span class="en">MANUAL</span></button>
+                <button type="button" data-select-mode="filter" role="tab" aria-selected="false">条件 <span class="en">FILTER</span></button>
+                <button type="button" data-select-mode="top" role="tab" aria-selected="false">前 N <span class="en">TOP N</span></button>
+              </div>
+
+              <div class="adv-select-pane" data-select-pane="manual">
+                <p class="adv-faint">勾选要提交的模型；可以同时提交多个，之后在推理页投票。</p>
+              </div>
+
+              <div class="adv-select-pane" data-select-pane="filter" hidden>
+                <div class="adv-field">
+                  <label for="select-filter">筛选表达式 <span class="en">FILTER_EXPRESSION</span></label>
+                  <input class="adv-input" id="select-filter" value="verify.accuracy > 0.55" />
+                </div>
+                <p class="adv-faint">支持 &gt; &gt;= &lt; &lt;= == !=；只写指标名时默认读验证集。</p>
+              </div>
+
+              <div class="adv-select-pane" data-select-pane="top" hidden>
+                <div class="adv-field">
+                  <label for="select-top-metric">排序指标 <span class="en">SORT METRIC</span></label>
+                  <select class="adv-select" id="select-top-metric">
+                    <option value="verify.balanced_accuracy">平衡准确率 · verify.balanced_accuracy</option>
+                    <option value="verify.accuracy">准确率 · verify.accuracy</option>
+                    <option value="verify.f1_macro">宏 F1 · verify.f1_macro</option>
+                    <option value="verify.precision_macro">宏精确率 · verify.precision_macro</option>
+                    <option value="verify.recall_macro">宏召回率 · verify.recall_macro</option>
+                  </select>
+                </div>
+                <div class="adv-field">
+                  <label for="select-top-n">取前 N 个 <span class="en">TOP N</span></label>
+                  <input class="adv-input" id="select-top-n" value="1" inputmode="numeric" />
+                </div>
+              </div>
+
+              <div class="adv-select-actions">
+                <button class="adv-button adv-button--primary" id="commit-model" type="button">提交选中 <span class="en">COMMIT</span> →</button>
+                <span class="adv-faint" id="select-hint"></span>
+              </div>
+              <p class="adv-faint" id="commit-status" role="status" aria-live="polite"></p>
+              <p class="adv-faint adv-mono-note">提交 · 手动 / 条件 · 后端的条件筛选会提交所有命中项，Top N 在前端排序后走手动。</p>
+              <button class="v3-entry-bar" data-v3-open="commit" type="button">
+                <span><b>提交模式</b><small>best · all · filter · uncommit</small></span>
+                <span class="v3-entry-bar__arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+          </div>
+
+          <div class="adv-actions">
+            <button class="adv-button" data-prev="progress" type="button">← 训练中</button>
+            <div class="adv-actions__right">
+              <button class="adv-button adv-button--primary" data-next="infer" type="button" disabled id="to-infer">推理 <span class="en">INFER</span> →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09 · 推理 ------------------------------------------------------ -->
+      <section class="adv-screen" data-step="infer" data-index="8" hidden>
+        <div class="adv-panel">
+          <div class="adv-kicker">08 / 推理 <span class="en">INFERENCE</span></div>
+          <h1 class="adv-title">推理 <span class="en">INFERENCE</span></h1>
+          <p class="adv-line">对测试集逐行打分，结果写入 infer/result/；下面的表是最近 5 行。</p>
+
+          <div class="adv-kpis">
+            <div class="adv-kpi"><span class="adv-kpi__v" id="infer-rows">—</span><span class="adv-kpi__k">测试行 <span class="en">ROWS</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="infer-up-ratio">—</span><span class="adv-kpi__k">预测涨占比 <span class="en">UP RATIO</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="infer-latency">—</span><span class="adv-kpi__k">单行耗时 <span class="en">LATENCY</span></span></div>
+          </div>
+
+          <div class="adv-three">
+          <div class="adv-col adv-col--left">
+          <div class="adv-card adv-vote-card adv-card--fill">
+            <div class="adv-card__head">
+              <h2 class="adv-card__title">投票计划 <span class="en">VOTING PLAN</span></h2>
+              <span class="adv-faint">合并模型</span>
+            </div>
+            <div class="adv-old-model-bar">
+              <button class="adv-button adv-button--primary adv-old-model-toggle" id="use-old-models" type="button">使用旧模型 <span class="en">USE OLD MODELS</span></button>
+              <span class="adv-faint" id="old-model-summary"></span>
+            </div>
+            <div class="adv-old-model-picker" id="old-model-picker" hidden>
+              <div class="adv-field">
+                <label for="old-model-batch">预处理批次 <span class="en">PREPROCESS BATCH</span></label>
+                <select class="adv-select" id="old-model-batch"></select>
+              </div>
+              <div class="adv-row">
+                <button class="adv-button adv-button--primary" id="apply-old-model-batch" type="button">切换到此批次 <span class="en">SWITCH</span></button>
+                <button class="adv-button" id="reset-old-model-batch" type="button">恢复当前交接库</button>
+                <span class="adv-faint" id="old-model-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+            <div class="adv-vote-grid">
+              <div class="adv-vote-models">
+                <span class="adv-field-label">参战模型 <span class="en">MODELS</span>（默认全部已提交）</span>
+                <div id="vote-model-list" class="adv-vote-list"></div>
+              </div>
+              <div class="adv-vote-controls">
+                <div class="adv-field">
+                  <label for="vote-strategy">投票策略 <span class="en">voting_strategy</span></label>
+                  <select class="adv-select" id="vote-strategy">
+                    <option value="single">单模型 · single</option>
+                    <option value="majority" selected>多数票 · majority</option>
+                    <option value="weighted_average">加权多数票 · weighted_average</option>
+                  </select>
+                </div>
+                <div class="adv-field">
+                  <label for="vote-source">输入 <span class="en">INPUT</span></label>
+                  <select class="adv-select" id="vote-source">
+                    <option value="table">交接库切分 · test</option>
+                    <option value="file">上传文件 · CSV</option>
+                  </select>
+                </div>
+                <div class="adv-field" id="vote-file-field" hidden>
+                  <label for="vote-file">文件名 <span class="en">FILE</span></label>
+                  <input class="adv-input" id="vote-file" value="data/infer/upload.csv" />
+                </div>
+                <div class="adv-vote-status">
+                  <button class="adv-button adv-button--primary" id="run-infer" type="button">运行推理 <span class="en">RUN</span> →</button>
+                  <span class="adv-faint" id="infer-status" role="status" aria-live="polite"></span>
+                </div>
+              </div>
+            </div>
+            <div class="adv-vote-weights" id="vote-weights"></div>
+            <p class="adv-faint adv-vote-note" id="vote-note"></p>
+            <button class="v3-entry-bar" data-v3-open="infer" type="button">
+              <span><b>高级推理</b><small>权重 · teacher forcing · 滚动重训</small></span>
+              <span class="v3-entry-bar__arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+          </div>
+          <div class="adv-col adv-col--center">
+          <div class="adv-card adv-gate-card adv-card--fill">
+            <div class="adv-card__head">
+              <h2 class="adv-card__title">预测门 <span class="en">PREDICTION GATE</span></h2>
+              <span class="adv-faint" id="infer-batch">— 行 → 批次</span>
+            </div>
+            <canvas id="gate-canvas" width="760" height="180" aria-hidden="true"></canvas>
+            <div class="adv-3d-caption">每片代表一批样本 · 穿过 KNOT 闸门后输出涨 / 跌</div>
+          </div>
+          </div>
+          <div class="adv-col adv-col--right">
+          <div class="adv-card adv-card--fill">
+            <div class="adv-card__head"><h2 class="adv-card__title">最近 5 行 <span class="en">LATEST ROWS</span></h2><span class="adv-faint" id="latest-rows-source">infer/result/latest.csv</span></div>
+            <table class="adv-table">
+              <thead><tr><th>日期 <span class="en">date</span></th><th>收盘 <span class="en">close</span></th><th>上涨概率 <span class="en">prob_up</span></th><th>预测 <span class="en">prediction</span></th></tr></thead>
+              <tbody id="latest-rows">
+                <tr><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </div>
+          </div>
+
+          <div class="adv-actions">
+            <button class="adv-button" data-prev="evaluate" type="button">← 评估</button>
+            <div class="adv-actions__right">
+              <button class="adv-button adv-button--primary" data-next="report" type="button">生成报告 <span class="en">REPORT</span> →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10 · 记录 / 报告 ---------------------------------------------- -->
+      <section class="adv-screen" data-step="report" data-index="9" hidden>
+        <div class="adv-panel">
+          <div class="adv-kicker">09 / 记录与报告 <span class="en">REPORT</span></div>
+          <h1 class="adv-title">记录 / 报告 <span class="en">REPORT</span></h1>
+          <p class="adv-line">一条完整的高级模式链路已经跑完：工作区、数据、3D 展示、训练、提交、推理。</p>
+
+          <div class="adv-kpis">
+            <div class="adv-kpi"><span class="adv-kpi__v" id="report-verify-acc">—</span><span class="adv-kpi__k">验证准确率 <span class="en">VERIFY ACC</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="report-test-rows">—</span><span class="adv-kpi__k">测试行 <span class="en">ROWS</span></span></div>
+            <div class="adv-kpi"><span class="adv-kpi__v" id="report-stages">9</span><span class="adv-kpi__k">阶段记录 <span class="en">STAGES</span></span></div>
+          </div>
+
+          <div class="adv-three">
+            <div class="adv-col adv-col--left">
+              <div class="adv-card adv-decision-card adv-card--fill">
+                <div class="adv-card__head">
+                  <h2 class="adv-card__title">决策摘要 <span class="en">DECISION</span></h2>
+                  <span class="adv-faint">搜索 → 取优 → 投票</span>
+                </div>
+                <div id="report-decision" class="adv-decision-list"></div>
+                <button class="v3-entry-bar" data-v3-open="infer" type="button">
+                  <span><b>结果明细</b><small>混淆矩阵 · summary · 模型贡献</small></span>
+                  <span class="v3-entry-bar__arrow" aria-hidden="true">→</span>
+                </button>
+              </div>
+            </div>
+            <div class="adv-col adv-col--center">
+              <div class="adv-card adv-spine-card adv-card--fill">
+                <div class="adv-card__head">
+                  <h2 class="adv-card__title">流水线脊 <span class="en">PIPELINE SPINE</span></h2>
+                  <span class="adv-faint">7 个阶段</span>
+                </div>
+                <canvas id="spine-canvas" width="760" height="190" aria-hidden="true"></canvas>
+                <div class="adv-3d-caption">沿 z 轴推进的流水线 · 每片是一个阶段</div>
+              </div>
+            </div>
+            <div class="adv-col adv-col--right">
+              <div class="adv-card adv-card--fill">
+                <div class="adv-card__head"><h2 class="adv-card__title">流水线 <span class="en">PIPELINE</span></h2><span class="adv-faint">阶段</span></div>
+                <div class="adv-pipeline">
+                  <span class="is-done">工作区</span>
+                  <span class="is-done">上传</span>
+                  <span class="is-done">预处理</span>
+                  <span class="is-done">3D 展示</span>
+                  <span class="is-done">训练</span>
+                  <span class="is-done">评估</span>
+                  <span class="is-done">推理</span>
+                </div>
+                <dl class="adv-list" style="margin-top: 10px">
+                  <li><span>最慢一步</span><b id="report-slowest">—</b></li>
+                  <li><span>模型</span><b class="adv-hash" id="report-model-hash">6d2f8b41c7a9d0e3f2a8b6c4</b></li>
+                  <li><span>交接库</span><b>preprocessed/handoff.sqlite</b></li>
+                </dl>
+              </div>
+              <div class="adv-card adv-card--paper">
+                <div class="adv-card__head"><h2 class="adv-card__title">记录 <span class="en">RECORDS</span></h2><span class="adv-faint">任务日志</span></div>
+                <dl class="adv-list">
+                  <li><span>预处理</span><b>完成</b></li>
+                  <li><span>训练</span><b>完成</b></li>
+                  <li><span>提交</span><b>已提交</b></li>
+                  <li><span>推理</span><b id="report-infer-rows">—</b></li>
+                  <li><span>报告</span><b>已生成</b></li>
+                </dl>
+              </div>
+            </div>
+          </div>
+
+          <div class="adv-actions">
+            <button class="adv-button" id="restart-flow" type="button">再跑一次</button>
+            <div class="adv-actions__right">
+              <a class="adv-button adv-button--primary" href="../showcase/index.html?mode=advanced">查看成果展示 →</a>
+              <a class="adv-button" href="../start-ui/knot/index.html?intro=0">回到开始页 →</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="settlement-backdrop" id="settlement-backdrop" hidden>
+      <section class="settlement" role="dialog" aria-modal="true" aria-label="训练结算">
+        <header class="settlement__head">
+          <div>
+            <div class="adv-kicker">TRAINING COMPLETE / SETTLEMENT</div>
+            <h2>训练结算 <span class="en">RESULT</span></h2>
+          </div>
+          <button class="settlement__close" id="settlement-close" type="button" aria-label="关闭训练结算">×</button>
+        </header>
+        <p class="settlement__hint">按任意键关闭</p>
+        <div class="settlement__results" id="settlement-results"></div>
+      </section>
+    </div>
+
+    <div class="search-debug-backdrop" id="search-debug-backdrop" hidden>
+      <section class="search-debug" role="dialog" aria-modal="true" aria-label="超参搜索调试">
+        <header class="search-debug__head">
+          <div>
+            <div class="adv-kicker">HYPER-SEARCH / DEBUG</div>
+            <h2>超参搜索调试</h2>
+          </div>
+          <button class="search-debug__close" id="search-debug-close" type="button" aria-label="关闭超参搜索调试">×</button>
+        </header>
+        <div class="search-debug__tabs" id="search-debug-tabs"></div>
+        <div class="search-debug__body" id="search-debug-body"></div>
+        <footer class="search-debug__foot">
+          <span class="adv-faint">这里只配置搜索；关闭后点「开始训练」才会运行。</span>
+          <button class="adv-button" id="search-debug-done" type="button">关闭</button>
+        </footer>
+      </section>
+    </div>
+
+    <div class="adv-steps" id="adv-steps" aria-hidden="true"></div>
+
+    <script src="../fd-api.js?v=20261030h"></script>
+    <script src="../autotune-defaults.js?v=20261030h"></script>
+    <script src="./advanced.js?v=20261103c"></script>
+    <script src="../v3-panel.js?v=20261030h"></script>
+    <script src="../guide/guide-link.js"></script>
+    <script src="../global-steps.js"></script>
+  </body>
+</html>

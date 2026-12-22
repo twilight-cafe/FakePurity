@@ -1,0 +1,125 @@
+---
+title: 预处理
+description: 单阶段流程链：内置流程、pandas 操作、用户 Python 脚本与切分流程。
+---
+
+预处理只有一个执行阶段。`preprocess action=run` 每次都从 `data/` 里的原始文件重新读取数据，
+按顺序执行 `steps`，最后由切分流程写出 `train`、`verify`（以及可选的 `test`），并原子替换
+`preprocessed/handoff.sqlite`。旧的 `action=split` / `action=transform`、`staged.sqlite` 与
+`split.json` 已移除；重新执行时不会复用上一次的结果。
+
+## 流程链
+
+```json
+{
+  "workspace": "demo",
+  "source": "prices.csv",
+  "label": "next_day_up",
+  "steps": [
+    {"type": "sort", "params": {"by": ["date", "symbol"]}},
+    {"type": "window", "params": {"n": 3}},
+    {
+      "type": "split",
+      "params": {"split": {"by": "random", "train": 0.7, "verify": 0.15, "test": 0.15}}
+    }
+  ]
+}
+```
+
+- 必须且只能有一个 `split` 流程；
+- `window` 流程必须放在切分之前，否则返回 `kInvalidArgument`；
+- 切分之后的流程分别作用在 train / verify / test 上；
+- `action=plan` 只校验和执行，不写文件；`action=catalog` 返回分类后的流程目录。
+
+## 切分流程
+
+```json
+{"type":"split","params":{"split":{"by":"random","train":0.7,"verify":0.3}}}
+```
+
+必须输出 `train` 与 `verify`；加上 `test` 份额（或按列切分时给某个取值分配 `test`）后输出三份。
+在流程参数里写 `"test": false` 可以显式关闭测试集。支持 `column`、`random`、`stratified`、
+`time`、`group` 五种方式。按列切分时切分列不会保留；如果切分列被滑窗展开，会自动使用最后一个
+窗口位置。
+
+## 滑动窗口流程
+
+```json
+{"type":"window","params":{"n":3}}
+```
+
+每 `n` 行合成一行：非标签列变成 `<name>_0 … <name>_{n-1}`（下标 0 最早），标签列保持原名并
+取窗口最后一行的值。`m` 行数据会得到 `m - n + 1` 行。
+
+## 内置流程与 pandas
+
+目录按 `columns`、`rows`、`missing`、`numeric`、`text`、`datetime`、`window`、`group`、
+`encode`、`select`、`sample`、`finance`、`split` 分类展示。每个流程都声明参数类型，客户端据此生成表单。
+
+### 金融特征
+
+`finance` 分类带子类别，流程也会声明自己的 `subcategory`：
+
+| 子类别 | 流程 |
+|---|---|
+| `price_action` | 量价清洗、上/下影线、收盘区间位置、日内收益、隔夜跳空、振幅比例、实体比例 |
+| `trend` | 单周期/多周期收益、均线偏离、布林带位置、MACD 柱、滚动回撤、N 日区间位置、连续涨跌天数 |
+| `volatility` | 滚动波动率、ATR 百分比、RSI、收益 Z 分数 |
+| `volume` | 多窗口量比、成交额比、平均成交规模、成交规模对数 Z 分数、VWAP 偏离、成交量 Z 分数、Amihud 非流动性 |
+| `sentiment` | 新闻情绪 Z 分数、新闻数量对数 |
+
+滚动计算只使用当前行及之前的行；每个流程显式选择源列并新增一个数值列，`output` 可改名，
+目标列已存在时直接报错而不是覆盖。
+
+`finance_daily` 是完整的日线方案：先按 `date` 排序并前向补齐量价；再清洗 OHLC
+（修正不合理的 high/low、删除缺失或非正价格）；生成价格行为（含实体比例）、1/5/20 日收益、
+5/20 日波动与量比、20 日高低区间位置、连续涨跌、回撤等跨天特征；用 `log(turnover / volume)`
+的 60 日 Z 分数替代会随指数水平漂移的原始平均成交规模；删除原始量价、已有收益列和 `split` 列；
+把 `date` 保留为 `ignored`，使训练不把它当特征而滚动重训仍能找到时间轴；按时间切分；最后只在
+训练集上拟合缩尾边界，并对 `vwap_ratio` 做 `rank_gauss` 分位映射、对其余特征做鲁棒缩放。
+`columns` 分类新增 `mark_ignored` 流程，用于保留列但不参与建模。所有滚动窗口都只使用当前行及
+之前的行，滞后特征只使用更早的行。
+
+`finance_daily_news` 在同一核心链路后追加新闻情绪 Z 分数、新闻数量对数与 1/5 日滞后，要求源数据
+提供 `news_count` 与 `news_score_mean` 列。`finance_daily` 本身只依赖 OHLCV 与成交额列
+（`volume_source_units`、`turnover_cny`）；均线比例由 `close` 现算，不再需要供应商的
+`ma5_ratio`/`ma20_ratio`。
+
+两个方案都使用内置 CSI300 日线数据的列名；`finance_daily_news` 额外使用新闻列名。应用到自己
+命名的数据时，修改对应步骤的 `column` / `turnover` / `volume` / `high` / `low` 等参数即可。
+
+这些滚动特征假设单一行情序列；多标的宽表应先按每个标的分别计算，或先聚合成每天一行，
+避免一个窗口混入不同标的。
+可拟合流程用 `fit_on` 决定统计量来源：`train`（默认，训练集拟合后应用到所有切分）或
+`split`（每个切分各自拟合）。
+
+量级敏感的模型把标准化放在预处理里：在切分之后加一个
+`{"type":"scale","params":{"columns":["turnover","return_1d"],"method":"standard"}}`。
+它在训练集上学习中心和尺度、应用到验证/测试集，状态随模型方案保存，推理时按原样重放。
+`method` 支持 `standard`、`minmax`、`robust`、`log`、`power` 和 `rank_gauss`；`rank_gauss`
+把训练集的经验分位映射为正态分位，适合训练期与测试期形状发生变化、但量纲本身无意义的比率列。
+`logistic_regression`、`knn`、`mlp`、`svm` 不再在估计器内部做隐式标准化。
+
+pandas 操作仍以 `{"type":"pandas","op":"query","params":{...}}` 提交，与内置流程共用同一套分类。
+
+## 用户 Python 脚本
+
+```json
+{"type":"python","name":"my_step.py","params":{"factor":2}}
+{"type":"python","source":"def run(ctx, df):\n    return df","params":{}}
+```
+
+`script`（或 `name`）指向 `meta/scripts/` 下的文件，`source` 是内联源码。契约是
+`run(ctx, df) -> DataFrame`；`pd` / `np` 已注入，禁止 `import`。
+
+`ctx` 提供 `params`、`state`、`split`、`label`、`seed`、`columns`、`log`、`param`、`require`、
+`random`、`hash`。`ctx.split` 在切分前是 `input`，切分后是 `train` / `verify` / `test`，
+推理重放时是 `infer`。
+
+沙箱在网络、子进程、动态库、文件读写和可导入模块上都有硬限制；具体限额以
+`GET /v1/capabilities` 为准。
+
+## 推理
+
+`infer table=<split>` 直接使用已经预处理过的交接表；`infer input_file=<path>` 会在上传文件上
+重放记录的流程链（跳过切分流程），再交给模型打分。

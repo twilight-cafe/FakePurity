@@ -1,0 +1,95 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.yarn/
+jspm_packages/
+.npm-cache/
+.yarn-cache/
+
+# Build output
+dist/
+dist-ssr/
+build/
+out/
+*.tgz
+*.tar.gz
+
+# Test and coverage artifacts
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+.vitest/
+*.lcov
+lcov.info
+junit.xml
+
+# Vite and TypeScript caches
+.vite/
+.vite-cache/
+node_modules/.vite/
+*.tsbuildinfo
+.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Editor and IDE
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+*.iml
+
+# Operating system
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+.tmp/
+.temp/
+tmp/
+temp/
+.cache/
+.eslintcache
+.stylelintcache
+.prettiercache
+
+# Package manager scratch space
+.pnpm-debug.log
+
+# Coverage and fixture scratch space
+tests/.tmp/
+tests/.cache/
+tests/fixtures/generated-local/
+
+# Miscellaneous
+*.orig
+*.rej
+*.bak
+*.backup

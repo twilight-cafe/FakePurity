@@ -1,0 +1,13 @@
+{
+  "args": {
+    "mode": "all",
+    "workspace": "default"
+  },
+  "command": "commit",
+  "expect": {
+    "error": "kInvalidArgument",
+    "message": "this workspace has no models yet",
+    "ok": false,
+    "status": 400
+  }
+}

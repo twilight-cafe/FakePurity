@@ -1,0 +1,14 @@
+{
+  "args": {},
+  "command": "version",
+  "expect": {
+    "contains": {
+      "major": 2,
+      "minor": 1,
+      "patch": 0,
+      "version": "2.1.0"
+    },
+    "ok": true,
+    "status": 200
+  }
+}

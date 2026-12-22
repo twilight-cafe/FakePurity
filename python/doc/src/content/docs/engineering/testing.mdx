@@ -1,0 +1,111 @@
+---
+title: 测试与验收
+description: 306 条测试、100% 行覆盖率门槛、测试分层与本地命令。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. 数字
+
+| 指标 | 当前值 |
+| --- | --- |
+| 测试总数 | **306** |
+| 其中端到端（真实 HTTP 服务） | **50** |
+| 其中回归用例（针对已修缺陷） | **27**（22 个函数，含参数化） |
+| 行覆盖率 | **100.00%**（6032 条语句，0 未覆盖） |
+| 覆盖率门槛 | `fail_under = 100`，写在 `pyproject.toml` |
+
+```bash
+# 全部测试 + 覆盖率门槛
+python -m pytest tests --cov=fakedream --cov-report=term-missing
+
+# 只跑端到端
+python -m pytest tests/e2e
+
+# 只跑某一条
+python -m pytest tests/e2e/test_preprocess.py -k window
+```
+
+<Aside type="note" title="覆盖率口径">
+  只豁免进程入口 `fakedream/__main__.py` 与 POSIX 平台分支（`# pragma: no cover`）。
+  其余每一行都由真实测试执行，不靠空跑或 `pass` 占位。
+</Aside>
+
+## 2. 测试分层
+
+```text
+tests/
+  conftest.py          真实 HTTP 服务 fixture、临时数据根、数据集生成器
+  e2e/                 50 条端到端用例（真实 socket、真实路由、真实子进程沙箱）
+  unit/                逐模块单元测试 + 27 条回归用例
+```
+
+### e2e 是怎么跑的
+
+`conftest.py` 在每个测试里：
+
+1. 创建独立的临时目录作为数据根；
+2. 加载配置、建立 `Layout`、启动真实的 `ThreadingHTTPServer`（端口 0）；
+3. 用 `http.client` 发真实请求；
+4. 结束后停服务、删临时目录。
+
+同时跑真实子进程的只有用户脚本沙箱——它本来就是独立进程，测试里也保持独立。
+
+### 覆盖了什么
+
+- 系统自省、命令信封、配置读写、诊断；
+- 工作区 CRUD、删除保护、上传规则（409 / 429 / 越界）；
+- 单阶段流程链的每种 `action`、按列/随机切分、可选 test、窗口必须早于切分、TSV 方言、SQLite 多表；
+- 内置步骤、日期特征全族、用户脚本（参数、状态、失败诊断）；
+- 滑窗的 `_i` 列名、标签列保留、窗口过短的拒绝与推理重放；
+- 19 种算法（含 Mamba / xLSTM）、确定性、参数校验；一个 20 次拟合的端到端批次覆盖完整目录，并额外跑一个不同参数的随机森林；
+- 七种搜索策略（含 `bayesian` 的 TPE 密度比、`quantum-annealing` 的解析公式与经典极限）、`log_loss` 方向、预算截断、搜索视图；
+- 提交四种模式与撤回、投票与权重、结果分页与复用；
+- 只读视图、事件流（重放、429、501）、静态托管、断连恢复。
+
+## 3. 回归用例
+
+`tests/unit/test_regressions.py` 专门钉住审查中修复的缺陷，每条都对应一个具体症状：
+
+- 搜索默认空间不再铺满安全上限；
+- `log_loss` 最小化；
+- 选项类型错误是 400 而不是 500；
+- `hyper-search` / `infer` 返回 `job_id`；
+- `/search` 返回最新任务；
+- 日期结束边界含当天；
+- 窗口过短、外部热身不足的明确报错；
+- 缺失标签被拒绝，而不是变成 `nan` 类；
+- 目标编码支持分类标签；
+- 按日期列切分的键匹配；
+- 带引号的列名可写入交接库；
+- 无标签列时的自回归推理；
+- torch 设备优先级与跨设备加载；
+- 连接重置不打印堆栈；
+- 推理缓存有界。
+
+## 4. 写新测试
+
+- 优先在 `tests/e2e/` 里加「用户会做的动作」，用 `client` fixture 和 `conftest` 的数据集；
+- 单元测试只验证一个函数/分支，避免复制 e2e 的流程；
+- 新的异常分支、新的 `if` 都要有测试，否则覆盖率门槛会拦下；
+- 断言具体值（行数、列名、错误码、`detail` 关键字），不要只断言 `status == 200`。
+
+```python
+def test_example(client):
+    prepare_workspace(client)
+    result = client.ok("train", workspace="demo",
+                       library="sklearn", algorithm="logistic_regression")
+    assert result["models"][0]["labels"] == ["down", "up"]
+```
+
+## 5. 文档站
+
+```bash
+cd doc
+npm install
+npm run dev       # 本地预览 http://localhost:4321
+npm run build     # 产出静态站点到 doc/dist
+npm run preview   # 预览构建产物
+```
+
+文档站与 Python 测试互不影响；`doc/node_modules` 与 `doc/dist` 已在 `.gitignore` 里。

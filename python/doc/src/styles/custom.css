@@ -1,0 +1,29 @@
+/* 只做少量点缀，版式与可读性仍由 Starlight 主题负责。 */
+
+:root {
+  --sl-font: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --sl-color-accent-low: #1b2440;
+  --sl-color-accent: #6f8dff;
+  --sl-color-accent-high: #b8c7ff;
+}
+
+[data-theme='light'] {
+  --sl-color-accent-low: #e6ebff;
+  --sl-color-accent: #4459c7;
+  --sl-color-accent-high: #1e2a6b;
+}
+
+.hero img {
+  filter: drop-shadow(0 12px 32px rgb(62 86 180 / 25%));
+}
+
+/* 表格在窄屏下允许横向滚动，长参数表更好读 */
+.sl-markdown-content table {
+  display: block;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.sl-markdown-content table code {
+  white-space: nowrap;
+}

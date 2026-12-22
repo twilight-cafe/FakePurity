@@ -1,0 +1,13 @@
+{
+  "args": {
+    "action": "bogus",
+    "workspace": "default"
+  },
+  "command": "preprocess",
+  "expect": {
+    "error": "kInvalidArgument",
+    "message": "parameter 'action' must be one of run, plan, catalog",
+    "ok": false,
+    "status": 400
+  }
+}

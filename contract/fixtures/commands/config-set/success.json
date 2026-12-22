@@ -1,0 +1,16 @@
+{
+  "args": {
+    "set": [
+      "logging.level=debug"
+    ]
+  },
+  "command": "config-set",
+  "expect": {
+    "has": [
+      "applied",
+      "file"
+    ],
+    "ok": true,
+    "status": 200
+  }
+}

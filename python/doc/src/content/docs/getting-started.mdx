@@ -1,0 +1,134 @@
+---
+title: 快速开始
+description: 安装依赖、启动服务、跑通「切分 → 训练 → 提交 → 推理」的最短路径。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+本页假设你已经拿到仓库（`FakeDream/`）并且机器上有 Python 3.11+。文档站本身需要 Node 22，
+但运行服务不需要。
+
+## 1. 安装 Python 依赖
+
+```bash
+cd FakeDream
+python -m venv .venv
+
+# Windows
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+# Linux / macOS
+./.venv/bin/python -m pip install -r requirements.txt
+```
+
+PyTorch 默认从 PyPI 安装（Windows 上是 CUDA 构建）。想要纯 CPU 版本可以：
+
+```bash
+pip install --index-url https://download.pytorch.org/whl/cpu torch
+```
+
+## 2. 启动服务
+
+```bash
+python -m fakedream --port 8899 --data-root ./fd_data
+```
+
+启动成功会在 stdout 打印一行 JSON 横幅，脚本可据此取真实端口：
+
+```json
+{"event":"ready","host":"127.0.0.1","port":8899,"data_root":"…/fd_data","pid":1234,"version":"1.0.0"}
+```
+
+<Aside type="note">
+  `fd_data/` 不存在时自动创建；同一数据根同时只允许一个进程（`fd_data/fakedream.lock`）。
+  第二个进程会以退出码 3 失败。`--port 0` 让系统分配端口，实际端口看横幅。
+</Aside>
+
+## 3. 准备一份表格
+
+最小可用数据集：日期、若干数值列、一个分类标签、一个切分列。
+
+```csv title="prices.csv"
+date,symbol,open,close,volume,next_day_up,part
+2024-01-01,AAA,100.1,100.8,1200,up,train
+2024-01-02,AAA,100.9,101.4,1310,up,train
+2024-01-03,AAA,101.3,100.2,1180,down,train
+```
+
+`part` 只是用来切分，切完就不会留在结果里；没有它也可以按随机比例切。
+
+## 4. 上传、预处理、训练、提交、推理
+
+```bash
+BASE=http://127.0.0.1:8899
+
+# 建工作区
+curl -s -X POST "$BASE/v1/workspaces" -H 'Content-Type: application/json' \
+     -d '{"name":"demo"}'
+
+# 上传原始表格（请求体就是文件内容，不是 multipart）
+curl -s -X POST "$BASE/v1/workspaces/demo/files?target=data&name=prices.csv" \
+     -H 'Content-Type: application/octet-stream' --data-binary @prices.csv
+
+# 预处理：排序 + 星期/月份周期编码 + 3 行滑窗 + 按 part 切分（一次运行）
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' -d '{
+  "command":"preprocess",
+  "args":{"workspace":"demo","source":"prices.csv","label":"next_day_up","ids":["symbol"],
+          "steps":[{"type":"sort","params":{"by":["date","symbol"]}},
+                   {"type":"date_cyclic","params":{"periods":["weekday","month"]}},
+                   {"type":"window","params":{"n":3}},
+                   {"type":"split","params":{"split":{"by":"column","column":"part",
+                     "assign":{"train":"train","verify":"verify","test":"test"}}}}]}}'
+
+# 一次训练两个算法
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' -d '{
+  "command":"train","args":{"workspace":"demo","algorithms":[
+    {"library":"sklearn","algorithm":"logistic_regression"},
+    {"library":"lightgbm","algorithm":"gbdt","params":{"n_estimators":200}}]}}'
+
+# 提交每个算法的最佳模型，并做多数投票推理
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' \
+     -d '{"command":"commit","args":{"workspace":"demo","mode":"best"}}'
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' \
+     -d '{"command":"infer","args":{"workspace":"demo","table":"test","voting_strategy":"majority"}}'
+```
+
+`infer` 的响应里会给出 `result_hash`、`row_count`、`columns` 与 `result_path`。结果 CSV 是
+**输入全部列 + `model_prediction`**。
+
+## 5. 看一眼工作区状态
+
+```bash
+curl -s "$BASE/v1/workspaces/demo" | jq '.data.stage, .data.counts'
+curl -s "$BASE/v1/workspaces/demo/models?committed=1" | jq '.data.matched'
+curl -s "$BASE/v1/history?workspace=demo&limit=5" | jq '.data.items'
+```
+
+阶段会按已有产物自动前进：`empty → has-data → preprocessed → trained → committed → scored`。
+
+## 6. 换成 Python 客户端
+
+任何 HTTP 客户端都可以；没有 SDK，也不需要。一个最小封装：
+
+```python
+import requests
+
+BASE = "http://127.0.0.1:8899"
+
+
+def command(name: str, **args):
+    response = requests.post(f"{BASE}/v1/command", json={"command": name, "args": args})
+    payload = response.json()
+    if not payload["ok"]:
+        raise RuntimeError(payload["error"])
+    return payload["data"]
+
+
+command("workspace", action="list")
+command("infer", workspace="demo", table="test", voting_strategy="weighted_average",
+        weights={"<hash-a>": 3, "<hash-b>": 1})
+```
+
+<Aside type="caution" title="下一步">
+  滑窗、热身与用户脚本的细节在[预处理](/guide/preprocess/)；算法与指标在[训练](/guide/train/)；
+  搜索策略在[超参搜索](/guide/search/)；完整参数表在[命令参考](/reference/commands/)。
+</Aside>

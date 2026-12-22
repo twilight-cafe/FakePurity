@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FakeDream · 高级模式 · 数据准备</title>
+    <meta name="description" content="FakeDream 高级模式：上传行情数据 → 预处理 → 展示交易日切片。" />
+    <script>
+      ;(function () {
+        var from = new URLSearchParams(location.search).get('from')
+        if (from !== 'knot' && from !== 'workspace') return
+        document.documentElement.classList.add('is-arriving')
+        window.setTimeout(function () {
+          document.documentElement.classList.remove('is-arriving')
+        }, 3400)
+      })()
+    </script>
+    <link rel="stylesheet" href="../assets/showcase-3d.css" />
+    <link rel="stylesheet" href="./flow.css" />
+    <link rel="stylesheet" href="../../site-overrides.css?v=20261030h" />
+    <link rel="stylesheet" href="../../v3-panel.css?v=20261030e" />
+    <link rel="stylesheet" href="../../page-transition.css" />
+  </head>
+  <body>
+    <div class="fdflow-app" id="flow-app" data-phase="upload">
+      <img class="fdflow-candles" id="flow-candles" src="../assets/candle-bg.png" alt="" aria-hidden="true" />
+      <div class="fdflow-vignette" aria-hidden="true"></div>
+
+      <!-- 3D 舞台：上传后生成正方体，点预处理后化为紧密叠放的切片 -->
+      <div class="fdflow-stage" id="flow-stage" aria-hidden="true">
+        <div class="fdflow-camera" id="flow-camera">
+          <div class="fdflow-cube" id="flow-cube">
+            <span class="fdflow-cube__shadow" aria-hidden="true"></span>
+            <div class="fdflow-cube__float">
+              <div class="fdflow-cube__body">
+                <span class="fdflow-cube__face is-front">
+                  <span class="fdflow-cube__file" id="cube-file">02_csi300_daily.csv</span>
+                  <span class="fdflow-cube__size">CSV · 1.62 MB</span>
+                  <span class="fdflow-cube__hint">数据文件 <span class="fd-en">DATA FILE</span></span>
+                </span>
+                <span class="fdflow-cube__face is-back"></span>
+                <span class="fdflow-cube__face is-right"><span class="fdflow-cube__axis">校验 <span class="fd-en">SHA256</span></span></span>
+                <span class="fdflow-cube__face is-left"></span>
+                <span class="fdflow-cube__face is-top"><span class="fdflow-cube__axis">数据 <span class="fd-en">DATA</span></span></span>
+                <span class="fdflow-cube__face is-bottom"></span>
+              </div>
+            </div>
+          </div>
+          <div class="fdflow-stack" id="flow-stack"></div>
+        </div>
+      </div>
+
+      <!-- 流程顶栏 / 步骤条 -->
+      <header class="fdflow-top fdflow-chrome">
+        <div class="fdflow-brand">
+          <a class="fdflow-home" href="../../start-ui/knot/index.html?intro=0" aria-label="返回开始页">← 开始页</a>
+          <img class="fdflow-logo" src="../assets/knot-mark.png" alt="" aria-hidden="true" />
+          <b class="fdflow-brand__name">Fakedream</b> <span>高级模式 · 数据准备</span>
+        </div>
+        <div class="fdflow-meta">
+          <span id="flow-count">02–04 / 09</span>
+          <span class="fdflow-badge">本地后端 · 已连接</span>
+        </div>
+      </header>
+
+      <nav class="fdflow-steps fdflow-chrome" id="flow-steps" aria-label="流程步骤">
+        <button class="fdflow-step is-current" type="button" data-step="1" aria-current="step">
+          <span class="fdflow-step__dot">01</span><span class="fdflow-step__label">上传数据</span>
+        </button>
+        <span class="fdflow-step__line" aria-hidden="true"></span>
+        <button class="fdflow-step" type="button" data-step="2" disabled>
+          <span class="fdflow-step__dot">02</span><span class="fdflow-step__label">预处理</span>
+        </button>
+        <span class="fdflow-step__line" aria-hidden="true"></span>
+        <button class="fdflow-step" type="button" data-step="3" disabled>
+          <span class="fdflow-step__dot">03</span><span class="fdflow-step__label">展示</span>
+        </button>
+      </nav>
+
+      <!-- 左上：悬浮的上传 / 文件信息 / 预处理选项 / 进度 -->
+      <div class="fdflow-left fdflow-chrome" id="flow-left">
+        <section class="fdflow-upload" id="upload-panel">
+          <div class="fdflow-panel__head">
+            <span class="fdflow-panel__kicker">01 / 上传 <span class="fd-en">UPLOAD</span></span>
+            <span class="fdflow-panel__meta">CSV</span>
+          </div>
+          <h1 class="fdflow-upload__title">放入一份行情数据</h1>
+          <p class="fdflow-upload__line">上传到本地工作区并读取 CSV；预处理会写入后端。</p>
+
+          <div class="fdflow-drop" id="drop-zone" role="button" tabindex="0" aria-label="选择或拖入 CSV 文件">
+            <span class="fdflow-drop__icon" aria-hidden="true">CSV</span>
+            <span class="fdflow-drop__text">拖入文件，或点击选择</span>
+            <span class="fdflow-drop__sub">支持 .csv · 单文件</span>
+          </div>
+
+          <div class="fdflow-upload__actions">
+            <button class="fdflow-btn fdflow-btn--pri" id="demo-btn" type="button">使用示例 CSV</button>
+            <button class="fdflow-btn" id="pick-btn" type="button">选择文件</button>
+          </div>
+          <p class="fdflow-upload__notice" id="upload-notice" role="status" aria-live="polite"></p>
+
+          <button class="v3-entry-bar" data-v3-open="data" type="button">
+            <span><b>数据检查</b><small>预览 · 格式 · 删除</small></span>
+            <span class="v3-entry-bar__arrow" aria-hidden="true">→</span>
+          </button>
+
+          <div class="fdflow-upload__file" id="upload-file" hidden>
+            <span class="fdflow-upload__file-dot" aria-hidden="true"></span>
+            <span class="fdflow-upload__file-name" id="upload-file-name">—</span>
+            <button class="fdflow-text-btn" id="replace-btn" type="button">更换</button>
+          </div>
+
+          <div class="fdflow-read" id="read-bar" hidden>
+            <div class="fdflow-read__line"><span class="fdflow-read__fill" id="read-fill"></span></div>
+            <span class="fdflow-read__label" id="read-label">读取 0%</span>
+          </div>
+          <input class="fdflow-hidden-input" id="file-input" type="file" accept=".csv,text/csv" />
+        </section>
+
+        <section class="fdflow-file" id="file-panel" aria-hidden="true">
+          <div class="fdflow-file__seg">
+            <span class="fdflow-file__k">文件</span><span class="fdflow-file__v" id="file-name">—</span>
+          </div>
+          <div class="fdflow-file__seg">
+            <span class="fdflow-file__k">大小</span><span class="fdflow-file__v" id="file-size">—</span>
+          </div>
+          <div class="fdflow-file__seg">
+            <span class="fdflow-file__k">规模</span><span class="fdflow-file__v" id="file-scale">—</span>
+          </div>
+          <div class="fdflow-file__seg">
+            <span class="fdflow-file__k">阶段</span><span class="fdflow-file__v" id="file-stage">—</span>
+          </div>
+          <div class="fdflow-file__seg">
+            <span class="fdflow-file__k">校验</span><span class="fdflow-file__v" id="file-hash">—</span>
+          </div>
+        </section>
+
+        <section class="fdflow-options" id="options-panel" aria-hidden="true">
+          <div class="fdflow-options__head">
+            <span class="fdflow-panel__kicker">02 / 预处理 <span class="fd-en">PREPROCESS</span></span>
+            <span class="fdflow-options__hint">选择一种即可开始</span>
+          </div>
+          <div class="fdflow-options__grid">
+            <button class="fdflow-option" type="button" data-mode="column">
+              <span class="fdflow-option__idx">01</span>
+              <span class="fdflow-option__title">按列切分</span>
+              <span class="fdflow-option__desc">用 CSV 里的 split 列区分 train / verify / test</span>
+              <span class="fdflow-option__tag">split_by_column</span>
+            </button>
+            <button class="fdflow-option" type="button" data-mode="time">
+              <span class="fdflow-option__idx">02</span>
+              <span class="fdflow-option__title">按时间切分</span>
+              <span class="fdflow-option__desc">按 date 排序后按比例切分，验证集永远在后面</span>
+              <span class="fdflow-option__tag">split_by_time</span>
+            </button>
+            <button class="fdflow-option" type="button" data-mode="random">
+              <span class="fdflow-option__idx">03</span>
+              <span class="fdflow-option__title">随机切分</span>
+              <span class="fdflow-option__desc">固定 seed 随机打散后切分，便于复现</span>
+              <span class="fdflow-option__tag">split_random</span>
+            </button>
+          </div>
+
+          <button class="v3-entry-bar" data-v3-open="preprocess" type="button">
+            <span><b>高级预处理</b><small>61 个步骤 · 5 种切分 · Python / pandas</small></span>
+            <span class="v3-entry-bar__arrow" aria-hidden="true">→</span>
+          </button>
+        </section>
+
+        <section class="fdflow-progress" id="progress-panel" aria-live="polite" hidden>
+          <div class="fdflow-progress__head">
+            <span class="fdflow-panel__kicker" id="progress-kicker">02 / 预处理 <span class="fd-en">PREPROCESS</span></span>
+            <span class="fdflow-progress__pct" id="progress-pct">0%</span>
+          </div>
+          <div class="fdflow-progress__title" id="progress-title">按列切分 · 预处理中</div>
+          <div
+            class="fdflow-progress__bar"
+            id="progress-bar"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <span class="fdflow-progress__fill" id="progress-fill"></span>
+          </div>
+          <ol class="fdflow-progress__log" id="progress-log">
+            <li data-step="0"><span class="fdflow-progress__dot"></span>读取 CSV 与列映射</li>
+            <li data-step="1"><span class="fdflow-progress__dot"></span>按 split 列切分 train / verify / test</li>
+            <li data-step="2"><span class="fdflow-progress__dot"></span>写入 handoff.sqlite</li>
+          </ol>
+          <div class="fdflow-progress__kpi" id="progress-kpi" hidden>
+            <div><span class="fdflow-progress__k">行数</span><span class="fdflow-progress__v" id="progress-rows">—</span></div>
+            <div><span class="fdflow-progress__k">训练 <span class="fd-en">train</span></span><span class="fdflow-progress__v" id="progress-train">—</span></div>
+            <div><span class="fdflow-progress__k">验证 <span class="fd-en">verify</span></span><span class="fdflow-progress__v" id="progress-verify">—</span></div>
+            <div><span class="fdflow-progress__k">测试 <span class="fd-en">test</span></span><span class="fdflow-progress__v" id="progress-test">—</span></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 预处理完成后出现的「展示」 -->
+      <!-- 左上返回：日期段选择 ← 预处理完成；日线展示 ← 日期段选择 -->
+      <button class="fdflow-back" id="back-arrow" type="button" aria-label="返回上一层"><span aria-hidden="true">←</span></button>
+
+      <footer class="fdflow-actions fdflow-chrome" id="flow-actions">
+        <button class="fdflow-btn" id="back-btn" type="button" disabled>← 上一步</button>
+        <span class="fdflow-hint" id="flow-hint" aria-live="polite">先放入一份 CSV 数据</span>
+        <button class="fdflow-btn fdflow-btn--pri" id="next-btn" type="button" disabled>下一步 →</button>
+      </footer>
+
+      <!-- ============================================================ -->
+      <!-- 日期段选择：每 60 个交易日一片，选中后点「查看」再展开到日线   -->
+      <!-- ============================================================ -->
+      <div class="fdflow-group" id="group-view" hidden aria-hidden="true">
+        <div class="fd3d-stage" id="group-stage"></div>
+        <div class="fd3d-overlay" aria-hidden="true"></div>
+
+        <div class="fd3d-side">
+          <section class="fd3d-chart" id="group-chart" aria-label="选中日期段的 60 天收盘折线图">
+            <div class="fd3d-chart__head">
+              <span class="fd3d-chart__title">沪深300 · 选中日期段</span>
+              <span class="fd3d-chart__value">
+                <span id="group-chart-close">—</span>
+                <span class="fd3d-move" id="group-chart-arrow" data-dir="up">↑</span>
+              </span>
+            </div>
+            <div class="fd3d-chart__plot" id="group-chart-plot">
+              <svg id="group-chart-svg" viewBox="0 0 360 112" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="group-chart-fade" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#f4f1e8" stop-opacity="0.16"></stop>
+                    <stop offset="1" stop-color="#f4f1e8" stop-opacity="0"></stop>
+                  </linearGradient>
+                </defs>
+                <line class="fd3d-chart__grid" x1="0" y1="28" x2="360" y2="28"></line>
+                <line class="fd3d-chart__grid" x1="0" y1="56" x2="360" y2="56"></line>
+                <line class="fd3d-chart__grid" x1="0" y1="84" x2="360" y2="84"></line>
+                <path id="group-chart-area" class="fd3d-chart__area" d=""></path>
+                <path id="group-chart-line" class="fd3d-chart__line" d=""></path>
+                <line id="group-chart-cursor" class="fd3d-chart__cursor" x1="0" y1="0" x2="0" y2="112"></line>
+                <circle id="group-chart-dot" class="fd3d-chart__dot" r="3" cx="0" cy="0"></circle>
+              </svg>
+            </div>
+            <div class="fd3d-chart__axis" id="group-chart-axis"></div>
+          </section>
+
+          <aside class="fd3d-card" id="group-card" aria-live="polite">
+            <div class="fd3d-card__head">
+              <span class="fd3d-card__date" id="group-card-date">—</span>
+              <span class="fd3d-card__week" id="group-card-week">—</span>
+            </div>
+            <div class="fd3d-card__rule" aria-hidden="true"></div>
+            <dl class="fd3d-card__stats">
+              <div><dt>起始</dt><dd id="group-card-start">—</dd></div>
+              <div><dt>结束</dt><dd id="group-card-end">—</dd></div>
+              <div>
+                <dt>区间</dt>
+                <dd class="is-change">
+                  <span id="group-card-change">—</span>
+                  <span class="fd3d-move" id="group-card-arrow" data-dir="up">↑</span>
+                </dd>
+              </div>
+              <div><dt>均量</dt><dd id="group-card-volume">—</dd></div>
+            </dl>
+            <div class="fd3d-card__foot">
+              <span id="group-card-counter">—</span>
+              <span>拖动下方滑条切换</span>
+            </div>
+          </aside>
+        </div>
+
+        <footer class="fd3d-dock">
+          <div class="fd3d-track" id="group-track">
+            <div class="fd3d-bubble" id="group-bubble">—</div>
+            <input
+              class="fd3d-range"
+              id="group-slider"
+              type="range"
+              min="0"
+              max="47"
+              step="1"
+              value="47"
+              aria-label="选择日期段"
+              aria-valuetext=""
+            />
+            <div class="fd3d-ticks" id="group-ticks" aria-hidden="true"></div>
+          </div>
+        </footer>
+
+        <div class="fdflow-group__cta">
+          <button class="fdflow-show__btn" id="view-btn" type="button">按日回放 →</button>
+          <span class="fdflow-group__hint">点击切片选择；再点已选段或按日回放进入日线</span>
+          <a class="fdflow-group__next" href="../../advanced/index.html?step=train">继续训练 →</a>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- 展示层：与现有 3D 页完全一致（初始隐藏，点「查看」后展开）      -->
+      <!-- ============================================================ -->
+      <div class="fdflow-showcase" id="showcase" aria-hidden="true" inert>
+        <div class="fd3d-stage" id="stage" role="group" aria-label="交易日切片"></div>
+        <div class="fd3d-overlay" aria-hidden="true"></div>
+
+        <header class="fd3d-top">
+          <div class="fd3d-brand">
+            <img class="fd3d-logo" src="../assets/knot-mark.png" alt="" aria-hidden="true" />
+            <b class="fd3d-brand__name">Fakedream</b> <span>交易日切片</span>
+          </div>
+          <div class="fd3d-meta">
+            <span id="range">—</span>
+            <span class="fd3d-badge">本地后端 · 已连接</span>
+          </div>
+        </header>
+
+        <p class="fd3d-line">每个交易日一片 · 拖动下方滑条切换</p>
+
+        <div class="fd3d-side">
+          <section class="fd3d-chart" id="chart" aria-label="沪深300 收盘折线图，悬停切换日期">
+            <div class="fd3d-chart__head">
+              <span class="fd3d-chart__title">沪深300 · 收盘</span>
+              <span class="fd3d-chart__value">
+                <span id="chart-close">—</span>
+                <span class="fd3d-move" id="chart-arrow" data-dir="up">↑</span>
+              </span>
+            </div>
+            <div class="fd3d-chart__plot" id="chart-plot">
+              <svg id="chart-svg" viewBox="0 0 360 112" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="chart-fade" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#f4f1e8" stop-opacity="0.16"></stop>
+                    <stop offset="1" stop-color="#f4f1e8" stop-opacity="0"></stop>
+                  </linearGradient>
+                </defs>
+                <line class="fd3d-chart__grid" x1="0" y1="28" x2="360" y2="28"></line>
+                <line class="fd3d-chart__grid" x1="0" y1="56" x2="360" y2="56"></line>
+                <line class="fd3d-chart__grid" x1="0" y1="84" x2="360" y2="84"></line>
+                <path id="chart-area" class="fd3d-chart__area" d=""></path>
+                <path id="chart-line" class="fd3d-chart__line" d=""></path>
+                <line id="chart-cursor" class="fd3d-chart__cursor" x1="0" y1="0" x2="0" y2="112"></line>
+                <circle id="chart-dot" class="fd3d-chart__dot" r="3" cx="0" cy="0"></circle>
+              </svg>
+            </div>
+            <div class="fd3d-chart__axis" id="chart-axis"></div>
+          </section>
+
+          <aside class="fd3d-card" id="card" aria-live="polite">
+            <div class="fd3d-card__head">
+              <span class="fd3d-card__date" id="card-date">—</span>
+              <span class="fd3d-card__week" id="card-week">—</span>
+            </div>
+            <div class="fd3d-card__rule" aria-hidden="true"></div>
+            <dl class="fd3d-card__stats">
+              <div><dt>收盘</dt><dd id="card-close">—</dd></div>
+              <div>
+                <dt>涨跌</dt>
+                <dd class="is-change">
+                  <span id="card-change">—</span>
+                  <span class="fd3d-move" id="card-arrow" data-dir="up">↑</span>
+                </dd>
+              </div>
+              <div><dt>振幅</dt><dd id="card-amplitude">—</dd></div>
+              <div><dt>成交量</dt><dd id="card-volume">—</dd></div>
+            </dl>
+            <div class="fd3d-card__foot">
+              <span id="card-counter">—</span>
+              <span>← → 切换</span>
+            </div>
+          </aside>
+        </div>
+
+        <footer class="fd3d-dock">
+          <button class="fd3d-play" id="play" type="button" aria-pressed="false" title="自动播放（可选）">
+            <span class="fd3d-play__icon" id="play-icon" aria-hidden="true">▶</span>
+            <span class="fd3d-play__label" id="play-label">自动播放</span>
+          </button>
+          <div class="fd3d-track" id="track">
+            <div class="fd3d-bubble" id="bubble">—</div>
+            <input
+              class="fd3d-range"
+              id="slider"
+              type="range"
+              min="0"
+              max="59"
+              step="1"
+              value="59"
+              aria-label="选择交易日"
+              aria-valuetext=""
+            />
+            <div class="fd3d-ticks" id="ticks" aria-hidden="true"></div>
+          </div>
+        </footer>
+        <a class="fdflow-next" href="../../advanced/index.html?step=train">继续训练 →</a>
+      </div>
+    </div>
+
+    <noscript>
+      <p style="color: #f4f1e8; font-family: sans-serif; padding: 24px">
+        这个演示页需要 JavaScript 才能运行。
+      </p>
+    </noscript>
+
+    <script src="../src/math.js"></script>
+    <script src="../src/scene.js"></script>
+    <script src="./flow-util.js"></script>
+    <script src="../../fd-api.js?v=20261030h"></script>
+    <script src="../../autotune-defaults.js?v=20261030h"></script>
+    <script src="../../v3-panel.js?v=20261030h"></script>
+    <script src="./flow-data.js"></script>
+    <script src="./flow.js?v=20261026m"></script>
+    <script>
+      ;(function () {
+        try {
+          var source = sessionStorage.getItem('fd.knot.chart')
+          var image = document.getElementById('flow-candles')
+          if (source && image) image.src = source
+          var from = new URLSearchParams(location.search).get('from')
+          if (from === 'workspace') {
+            var back = document.querySelector('.fdflow-home')
+            if (back) {
+              back.href = '../../advanced/index.html'
+              back.textContent = '← 工作区'
+              back.setAttribute('aria-label', '返回工作区')
+            }
+          }
+        } catch (error) {
+          /* 无 sessionStorage 时保持默认背景 */
+        }
+      })()
+    </script>
+    <script src="../../guide/guide-link.js"></script>
+    <script src="../../global-steps.js"></script>
+  </body>
+</html>

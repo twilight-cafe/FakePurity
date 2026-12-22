@@ -1,0 +1,62 @@
+---
+title: FakeDream
+description: Documentation for the FakeDream Python machine-learning workbench, its TypeScript SDK and its web console.
+template: splash
+hero:
+  tagline: A Python host for preprocessing, training, search and inference — with a typed TypeScript SDK and a web console on top of one contract.
+  actions:
+    - text: Read the overview
+      link: /overview/
+      icon: right-arrow
+    - text: Python workbench
+      link: /python/
+      icon: document
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid stagger>
+  <Card title="Python workbench" icon="open-book">
+    The host: nine scikit-learn algorithms, LightGBM, XGBoost and five PyTorch
+    sequence models, served over a loopback HTTP API.
+    [Overview](/python/) · [Commands](/python/commands/)
+  </Card>
+  <Card title="TypeScript SDK" icon="code">
+    Zero-dependency client for browsers and Node: typed resources, a typed
+    command channel, uploads and an NDJSON event stream.
+    [Client](/sdk/) · [Resources](/sdk/resources/)
+  </Card>
+  <Card title="Web console" icon="laptop">
+    A Vite React console over the same contract: data, preprocessing, training,
+    search, evaluation, inference and results, plus a live event log.
+    [Usage](/clients/simple-web/)
+  </Card>
+  <Card title="Contract" icon="seti:json">
+    The single copy of the commands, error numbers, capabilities, model envelope
+    and thirty Python steps — compared to the host by a live conformance suite.
+    [Architecture](/architecture/) · [Python](/python/)
+  </Card>
+  <Card title="Build and gates" icon="approve-check">
+    One `.venv`, one manifest per npm project, 100% line coverage and a
+    hand-written test/source gate.
+    [Build](/build/) · [Quality](/quality/)
+  </Card>
+  <Card title="Troubleshooting" icon="warning">
+    The failures that actually happen: port already bound, missing Python runtime,
+    a stale `.venv`, a Playwright host that never became ready.
+    [Open the index](/troubleshooting/)
+  </Card>
+</CardGrid>
+
+## What to read first
+
+| If you want to… | Start at |
+|---|---|
+| Run a model end to end | [Python overview](/python/), then [Commands](/python/commands/) |
+| Call the API from a browser or Node | [TypeScript SDK](/sdk/) |
+| Operate every step from a browser | [Web console](/clients/simple-web/) |
+| Understand the command surface | [Python commands](/python/commands/) |
+| Write a preprocessing step | [Python preprocessing](/python/) |
+| Change the build or the dependency pins | [Build and test](/build/) |
+| Know exactly what is guaranteed | [Quality gates](/quality/) |

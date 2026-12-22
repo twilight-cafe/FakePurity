@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FakeDream · 入门模式</title>
+    <meta name="description" content="FakeDream 入门模式：上传 CSV、确认切分、一键训练。" />
+    <link rel="stylesheet" href="../showcase-3d/assets/showcase-3d.css" />
+    <link rel="stylesheet" href="../advanced/advanced.css" />
+    <link rel="stylesheet" href="./beginner.css" />
+    <link rel="stylesheet" href="../page-transition.css" />
+  </head>
+  <body class="adv-body bgn-body">
+    <img class="adv-bg" id="bgn-bg" src="../showcase-3d/assets/candle-bg.png" alt="" aria-hidden="true" />
+    <div class="adv-vignette" aria-hidden="true"></div>
+
+    <header class="adv-top">
+      <div class="adv-brand">
+        <a class="adv-home" href="../start-ui/knot/index.html?intro=0" aria-label="返回开始页">← 开始页</a>
+        <img class="adv-logo" src="../showcase-3d/assets/knot-mark.png" alt="" aria-hidden="true" />
+        <b class="adv-name">Fakedream</b>
+        <span class="adv-brand__sub">入门模式</span>
+      </div>
+      <div class="adv-meta">
+        <span id="bgn-counter">01 / 03</span>
+        <span class="adv-counter-label" id="bgn-counter-label">上传数据</span>
+        <span class="adv-badge">本地后端 · 已连接</span>
+      </div>
+    </header>
+
+    <main class="adv-main">
+      <section class="bgn-panel adv-panel">
+        <div class="bgn-grid">
+          <div class="bgn-visual">
+            <div class="bgn-stage" aria-hidden="true">
+              <div class="bgn-frame" id="bgn-frame">
+                <div class="bgn-face is-front">
+                  <span class="bgn-face__k">STEP 01</span>
+                  <b>上传</b>
+                  <small>CSV →</small>
+                </div>
+                <div class="bgn-face is-right">
+                  <span class="bgn-face__k">STEP 02</span>
+                  <b>切分</b>
+                  <small>SPLIT</small>
+                </div>
+                <div class="bgn-face is-back">
+                  <span class="bgn-face__k">STEP 03</span>
+                  <b>训练</b>
+                  <small>TRAIN</small>
+                </div>
+                <div class="bgn-face is-left">
+                  <span class="bgn-face__k">REPORT</span>
+                  <b>报告</b>
+                  <small>→</small>
+                </div>
+              </div>
+            </div>
+            <div class="adv-3d-caption">UNFOLD FRAME · 三步到报告</div>
+            <div class="bgn-split" aria-hidden="true">
+              <span id="bgn-split-train" style="--w: 70%">train —</span>
+              <span id="bgn-split-verify" style="--w: 15%">verify —</span>
+              <span id="bgn-split-test" style="--w: 15%">test —</span>
+            </div>
+          </div>
+
+          <div class="bgn-content">
+            <div class="bgn-step" data-step="1">
+              <div class="adv-kicker">01 / UPLOAD</div>
+              <h1 class="adv-title">上传数据</h1>
+              <p class="adv-line">放一份 CSV，选好区分训练集 / 验证集 / 测试集的那一列，点一次训练。</p>
+              <button class="adv-button adv-button--primary" id="bgn-demo" type="button">使用示例 CSV</button>
+              <p class="adv-faint" id="bgn-upload-status" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="bgn-step" data-step="2" hidden>
+              <div class="adv-kicker">02 / SPLIT</div>
+              <h1 class="adv-title">确认切分</h1>
+              <p class="adv-line">示例 CSV 使用 part 列区分 train / verify / test；预处理由后端自动完成。</p>
+              <div class="adv-row">
+                <button class="adv-button is-selected" type="button" data-split="column">按 part 列</button>
+                <button class="adv-button" type="button" data-split="random">按比例随机</button>
+              </div>
+              <div class="bgn-split-copy">
+                <span id="bgn-count-train">—</span><span id="bgn-count-verify">—</span><span id="bgn-count-test">—</span>
+              </div>
+              <button class="adv-button adv-button--primary" id="bgn-train" type="button">开始一键训练 →</button>
+            </div>
+
+            <div class="bgn-step" data-step="3" hidden>
+              <div class="adv-kicker">03 / TRAIN</div>
+              <h1 class="adv-title">一键训练</h1>
+              <p class="adv-line">预处理 → 训练 → 提交，全部用默认参数；跑完直接给报告。</p>
+              <div class="adv-progress">
+                <div class="adv-progress__bar"><span class="adv-progress__fill" id="bgn-progress-fill"></span></div>
+                <div class="adv-progress__meta"><span id="bgn-progress-stage">预处理</span><span id="bgn-progress-workspace">后端 · 一键训练</span></div>
+              </div>
+              <div class="bgn-result" id="bgn-result" hidden>
+                <div class="adv-kpis">
+                  <div class="adv-kpi"><span class="adv-kpi__v" id="bgn-verify-acc">—</span><span class="adv-kpi__k">验证准确率</span></div>
+                  <div class="adv-kpi"><span class="adv-kpi__v" id="bgn-test-rows">—</span><span class="adv-kpi__k">测试行</span></div>
+                  <div class="adv-kpi"><span class="adv-kpi__v" id="bgn-result-state">进行中</span><span class="adv-kpi__k">报告</span></div>
+                </div>
+                <div class="adv-row">
+                  <a class="adv-button adv-button--primary" href="../showcase/index.html?mode=beginner">查看成果展示 →</a>
+                  <a class="adv-button" href="../start-ui/knot/index.html?intro=0">回到开始页 →</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="bgn-steps" id="bgn-steps" aria-hidden="true">
+      <span class="is-current"></span><span></span><span></span>
+    </div>
+
+    <script src="../fd-api.js?v=20261030h"></script>
+    <script src="./beginner.js?v=20261026m"></script>
+  </body>
+</html>

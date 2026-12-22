@@ -1,0 +1,15 @@
+{
+  "code": "kInvalidArgument",
+  "description": "the request is malformed or an argument is out of range",
+  "http": 400,
+  "number": 1000,
+  "request": {
+    "body": {
+      "args": [],
+      "name": "version"
+    },
+    "method": "POST",
+    "path": "/v1/command"
+  },
+  "retryable": false
+}

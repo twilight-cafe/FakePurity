@@ -1,0 +1,34 @@
+{
+  "$schema": "fd-schema/1",
+  "$id": "urn:fakedream:contract:errors:1",
+  "title": "FakeDream error table",
+  "description": "Every failure the host can return. The number and exit code are part of the API and must never be renumbered.",
+  "type": "object",
+  "required": ["schema_version", "codes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1"},
+    "codes": {
+      "type": "array",
+      "minItems": 17,
+      "maxItems": 17,
+      "uniqueItems": true,
+      "items": {"$ref": "#/definitions/code"}
+    }
+  },
+  "definitions": {
+    "code": {
+      "type": "object",
+      "required": ["code", "number", "http", "retryable", "exit_code", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {"type": "string", "pattern": "^k[A-Z][A-Za-z]+$"},
+        "number": {"type": "integer", "minimum": 1000},
+        "http": {"enum": [400, 404, 409, 422, 429, 499, 500, 501]},
+        "retryable": {"type": "boolean"},
+        "exit_code": {"type": "integer", "minimum": 1, "maximum": 6},
+        "description": {"type": "string", "minLength": 10, "maxLength": 200}
+      }
+    }
+  }
+}

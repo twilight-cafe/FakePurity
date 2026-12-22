@@ -1,0 +1,115 @@
+---
+title: 错误与状态码
+description: 错误信封、全部错误码、HTTP 映射与退出码，以及常见错误的排查方向。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. 错误信封
+
+失败响应永远是 JSON。`code` 是符号名，`number` 是数值，两者都是契约的一部分。
+
+**命令通道**额外带 `exit_code`：
+
+```json
+{"ok": false,
+ "error": {"code": "kConflict", "number": 1002,
+           "message": "workspace 'demo' already exists",
+           "detail": "D:/…/fd_data/workspaces/demo"},
+ "exit_code": 3}
+```
+
+**非命令路由**（参数、路由、上传、视图）没有 `exit_code`：
+
+```json
+{"ok": false,
+ "error": {"code": "kNotFound", "number": 1001,
+           "message": "workspace 'absent' does not exist",
+           "detail": "create it first, or list the workspaces with GET /v1/workspaces"}}
+```
+
+`message` 说发生了什么，`detail` 说下一步能做什么。前端可以直接展示 `message`，
+把 `detail` 放进展开区域。
+
+## 2. 错误码
+
+| `code` | `number` | HTTP | `exit_code` | 典型场景 |
+| --- | --- | --- | --- | --- |
+| `kInvalidArgument` | 1000 | 400 | 2 | 参数缺失、类型不对、未知算法、未知参数 |
+| `kNotFound` | 1001 | 404 | 3 | 工作区/模型/文件不存在 |
+| `kConflict` | 1002 | 409 | 3 | 重名工作区、同名文件、非空删除 |
+| `kParseError` | 1003 | 400 | 2 | JSON 语法错误、配置文件不是 JSON |
+| `kIoError` | 1004 | 500 | 4 | 读写磁盘失败 |
+| `kDatabaseError` | 1005 | 500 | 4 | 簿记库损坏或无法打开 |
+| `kAlgorithmUnavailable` | 2000 | 500 | 5 | 请求 `cuda` 但没有可用设备 |
+| `kTrainingFailed` | 2001 | 500 | 5 | 数据缺类别、拟合失败、所有试验失败 |
+| `kCancelled` | 2002 | 500 | 6 | 任务被中断（进程重启恢复） |
+| `kModelLoadFailed` | 2003 | 500 | 5 | 模型文件缺失或损坏 |
+| `kInferenceFailed` | 2004 | 500 | 5 | 推理阶段的数据问题 |
+| `kNotImplemented` | 2005 | 501 | 5 | 事件流被配置关闭 |
+| `kPreprocessFailed` | 2006 | 500 | 5 | 切分为空、值不在域里、脚本失败 |
+| `kResourceLimitExceeded` | 3000 | 429 | 5 | 上传超过 64 MiB、事件订阅超限 |
+| `kInternal` | 5000 | 500 | 5 | 未预期的异常（`detail` 带类型与信息） |
+
+数值不得重编号；新增错误码只能追加。
+
+<Aside type="note" title="400 与 500 的分界">
+  请求本身不合法（拼错参数、类型不对、引用了不存在的列）是 **400**；
+  请求合法但数据/环境导致做不成（切分出现空集、脚本超时、CUDA 不可用）是 **500**。
+</Aside>
+
+## 3. 路由级状态码
+
+| 情况 | 状态 |
+| --- | --- |
+| 方法不匹配 | **405** + `Allow` 头 |
+| 未知 `/v1/...` 路径且没有静态文件 | **404** |
+| 上传超过 64 MiB | **429** |
+| 事件订阅超过 `threads − 1` | **429** |
+| `OPTIONS` 预检 | **204** |
+| 创建资源成功 | **201** |
+
+## 4. 退出码（CLI）
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 正常退出 |
+| 2 | 参数/配置错误（含非回环地址、未知命令名） |
+| 3 | 冲突：同一数据根已有进程、工作区重名 |
+| 4 | IO / 数据库错误 |
+| 5 | 训练、预处理、推理、模型加载失败 |
+| 6 | 任务被取消 |
+
+启动失败时错误写 stderr，例如：
+
+```text
+error: another fakedream already owns D:\…\fd_data
+```
+
+## 5. 常见错误怎么排查
+
+| 现象 | 可能原因 | 处理 |
+| --- | --- | --- |
+| `kInvalidArgument: parameter 'threads' must be <= 256` | 超出声明边界 | 看 `GET /v1/commands` 的 `maximum` |
+| `kInvalidArgument: unknown parameter 'nope' in train` | 参数名拼错 | `train action=catalog` 查该算法的参数 |
+| `kInvalidArgument: split column 'part' is not in the dataset` | 切分列名不对 | 先看 `GET /v1/workspaces/:name/dataset` |
+| `kPreprocessFailed: split produced empty parts: test` | 某个切分没有行 | 调整 `assign` 或比例 |
+| `kPreprocessFailed: user script 'x.py' failed` | 脚本异常/语法错误 | `detail` 里有异常名与行号 |
+| `kTrainingFailed: the training split is missing classes: down` | 训练集缺类别 | 重新切分，保证每个类别都在 train |
+| `kTrainingFailed: ... row(s) without a label` | 标签有空值 | 用 `filter` / `dropna` / `fill_missing` 处理 |
+| `kInferenceFailed` / `kModelLoadFailed` | 模型文件被删或损坏 | 重新训练，或在 `infer` 里换模型 |
+| `kResourceLimitExceeded` | 上传太大 / 订阅太多 | 直接拷贝文件到 `data/`，或关掉不用的订阅 |
+| `kNotFound: workspace 'x' does not exist` | 没建工作区 | `POST /v1/workspaces` |
+| `kNotImplemented: the event stream is disabled` | `server.events_enabled=false` | 改配置或用轮询视图 |
+
+<Aside type="tip" title="先看任务日志">
+  任何长任务失败都会写 `log/<job-id>.ndjson`，并在 `GET /v1/workspaces/:name/jobs` 里带
+  `error_code` / `error_message`。比只看 HTTP 响应更容易定位。
+</Aside>
+
+## 6. 自定义前端怎么处理
+
+- 用 `ok` 判断成败，不要只看 HTTP 状态（命令通道的 400/500 都带完整信封）。
+- 把 `error.code` 映射成用户可读文案，把 `error.detail` 作为技术细节。
+- 429 时读响应头与 `detail`：上传超限和订阅超限的处理方式不同。
+- 长任务先订阅 `GET /v1/events`，再发命令；`result` 事件里带完整 `data`，可以省一次查询。

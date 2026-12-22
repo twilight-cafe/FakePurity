@@ -1,0 +1,8 @@
+{
+  "code": "kResourceLimitExceeded",
+  "description": "a declared limit was exceeded; retry with a smaller input",
+  "http": 429,
+  "number": 3000,
+  "reason": "requires a request over the size limit",
+  "retryable": true
+}

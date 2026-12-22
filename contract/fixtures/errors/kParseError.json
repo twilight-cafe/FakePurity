@@ -1,0 +1,13 @@
+{
+  "code": "kParseError",
+  "description": "the request body is not valid JSON",
+  "http": 400,
+  "number": 1003,
+  "request": {
+    "body": "{not json",
+    "method": "POST",
+    "path": "/v1/command",
+    "raw": true
+  },
+  "retryable": false
+}

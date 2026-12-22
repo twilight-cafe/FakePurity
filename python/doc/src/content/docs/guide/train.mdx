@@ -1,0 +1,163 @@
+---
+title: 训练
+description: 四类后端、参数校验、指标与逐行评估、模型文件格式，以及设备与可复现性。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+训练只有一个入口：`train`。它读取交接库，按列映射把每个特征编码成数值矩阵，拟合一个模型，
+在 train / verify / test 三个切分上打分，然后把模型写成文件、把逐行预测写成 JSONL。
+
+## 1. 库与算法
+
+| 库 | 算法 |
+| --- | --- |
+| `sklearn` | `logistic_regression`、`knn`、`decision_tree`、`random_forest`、`extra_trees`、`gradient_boosting`、`naive_bayes`、`mlp`、`svm` |
+| `lightgbm` | `gbdt`、`dart` |
+| `xgboost` | `gbdt` |
+| `torch` | `lstm`、`gru`、`transformer`、`mamba`、`xlstm` |
+
+`train action=catalog` 给出全部参数（类型、默认值、上下界、是否依赖设备），这份表同时被超参搜索复用：
+**能填的参数就是能搜的参数**。
+
+### 常用参数
+
+```json title="逻辑回归"
+{"library": "sklearn", "algorithm": "logistic_regression",
+ "params": {"C": 0.8, "penalty": "l2", "solver": "lbfgs",
+            "class_weight": "balanced", "max_iter": 500}}
+```
+
+```json title="LightGBM"
+{"library": "lightgbm", "algorithm": "gbdt",
+ "params": {"n_estimators": 400, "learning_rate": 0.05, "num_leaves": 31,
+            "max_depth": 6, "subsample": 0.9, "colsample_bytree": 0.8,
+            "reg_lambda": 1.0, "class_weight": "balanced"}}
+```
+
+```json title="PyTorch LSTM"
+{"library": "torch", "algorithm": "lstm",
+ "params": {"hidden_size": 32, "num_layers": 2, "dropout": 0.2,
+            "epochs": 80, "batch_size": 64, "learning_rate": 0.005,
+            "optimizer": "adamw", "weight_decay": 0.0001,
+            "patience": 10, "grad_clip": 1.0, "device": "auto"}}
+```
+
+torch 算法共享 `epochs` / `batch_size` / `optimizer`(adam/adamw/sgd) / `weight_decay` /
+`patience` / `grad_clip` / `dropout` / `device`；`mamba` 额外有 `state_size` / `conv_width` /
+`expand`，`xlstm` 有 `heads` / `ff_multiplier`，`transformer` 有 `nhead` / `ff_multiplier`。
+
+<Aside type="note" title="尺度敏感模型不做隐式标准化">
+  `logistic_regression`、`knn`、`mlp`、`svm` 不再在模型内部偷偷套 StandardScaler。
+  成交额、收益率等列的量级可能相差十几个数量级；请在切分之后加一个内置的
+  `scale` 步骤（`method=standard`）。它在训练集上学习均值和标准差，应用到验证/测试集，
+  状态会写进模型绑定的预处理方案，推理时按同一方案重放。
+</Aside>
+
+<Aside type="note" title="Mamba 与 xLSTM 是自己实现的">
+  官方包依赖 CUDA 工具链与 triton，在只有 CPU 或版本不匹配的机器上不可用。这里按论文公式用纯
+  PyTorch 实现（选择性 SSM 与矩阵记忆的指数门控 LSTM），所以 CPU / GPU 都能跑，代价是不追求
+  大规模吞吐。
+</Aside>
+
+## 2. 一次训练多个算法
+
+```json
+{"command": "train", "args": {
+  "workspace": "demo",
+  "algorithms": [
+    {"library": "sklearn", "algorithm": "logistic_regression"},
+    {"library": "sklearn", "algorithm": "random_forest", "params": {"n_estimators": 300}},
+    {"library": "lightgbm", "algorithm": "gbdt", "params": {"n_estimators": 200}}
+  ]
+}}
+```
+
+响应里 `models[]` 与请求顺序一致；只训练一个算法时 `model` 字段等同于 `models[0]`。
+
+## 3. 参数校验
+
+- `params` 必须是 JSON 对象，且**只接受该算法声明的参数**；拼错的键直接 400（不会被静默忽略）。
+- 类型、上下界、枚举值在入口校验：`threads=1000`、`seed=-1`、`n_neighbors=0`、
+  `weights="closest"` 都是 400。
+- `library` / `algorithm` 不认识时 400 并列出可用组合。
+- `device=tpu` 这种不在 `auto/cpu/cuda` 里的值也是 400。
+
+## 4. 标签的硬约束
+
+- 标签词表是三个切分的**并集**，按字典序排序后写进模型；
+- 训练集必须包含**全部类别**，否则报 `kTrainingFailed` 并列出缺了哪些；
+- 任何切分里出现训练没见过的类别（特征列或标签历史）都会报错，而不是静默编码成 0；
+- **每一行都必须有标签**：空标签会直接拒绝训练并报出行数。请在预处理里用 `filter` / `dropna` /
+  `fill_missing` 处理掉这些行——空值不会变成一个叫 `nan` 的类别。
+
+## 5. 指标与逐行评估
+
+三个切分各算一份：
+
+| 指标 | 说明 |
+| --- | --- |
+| `rows` | 参与计算的行数 |
+| `accuracy` | 准确率 |
+| `balanced_accuracy` | 类别均衡准确率（默认搜索指标） |
+| `precision_macro` / `recall_macro` | 宏平均精确率 / 召回率 |
+| `f1_macro` / `f1_weighted` | 宏 / 加权 F1 |
+| `log_loss` | 概率对数损失（**越小越好**） |
+| `roc_auc_ovr` | 一对多 ROC AUC（二分类时为单曲线） |
+| `mcc` / `kappa` | Matthews 相关系数 / Cohen's kappa |
+| `confusion_matrix` | 行=真实、列=预测，类别顺序与 `labels` 一致 |
+
+逐行预测写到 `evaluations/<model-hash>.jsonl`，每行包含 `split` / `row` / `label` /
+`predicted` / `correct` / `confidence`（无概率的模型为 `null`）。报告页可用
+`GET /v1/workspaces/<name>/models/<hash>/evaluation?split=test` 分页读取。
+
+## 6. 模型文件
+
+`fakedream-model/1` 是一个自描述 JSON 信封：
+
+| 字段 | 内容 |
+| --- | --- |
+| `library` / `algorithm` | 训练后端与算法 |
+| `params` | 解析并校验后的参数 |
+| `columns` | 列映射，含每个特征的编码方式与映射表 |
+| `labels` / `features` | 标签词表与特征顺序 |
+| `window` | 训练时的滑窗大小 |
+| `payload_kind` | `pickle` / `text` / `bytes` / `tensors` |
+| `payload` | 原生权重的 base64 |
+
+信封 `meta` 记录微秒级 `trained_at` 与唯一 `training_id`，它们参与 SHA-256：
+
+```text
+同样的数据 + 同样的参数 + 同样的种子  →  新的 trained_at / training_id  →  新的哈希与模型文件
+```
+
+因此重复训练不会覆盖旧模型；每条 `model` 行保留自己的 `created_at`（与 `trained_at` 相同）。
+模型哈希同时也是文件名（`models/<hash>.model`）和 API 里的 `model.hash`。
+
+torch 权重按张量逐个序列化（dtype + shape + 原始字节），避免 zip 时间戳破坏可复现性；
+窗口布局（每个特征列属于第几步、第几个通道）也一并存进模型，推理时不需要重新推导。
+
+## 7. 设备
+
+`device` 有两个来源：命令参数与算法参数（torch 的 `device`）。优先级：
+
+1. 算法参数里显式写的 `cpu` / `cuda`；
+2. 命令的 `device`；
+3. 两者都是 `auto` 时，有可用 CUDA 就用 CUDA，否则 CPU。
+
+显式 `cuda` 但没有可用设备时返回 `kAlgorithmUnavailable`；训练时记录的设备会写进模型，
+推理时如果该设备不可用会自动降级到 CPU（例如把在 GPU 上训练的模型拿到纯 CPU 机器上用）。
+
+## 8. 训练之后
+
+```bash
+# 看模型列表（含未提交的）
+curl -s "$BASE/v1/workspaces/demo/models" | jq '.data.count, .data.models[].algorithm'
+
+# 只留每个算法的最佳模型
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' \
+     -d '{"command":"commit","args":{"workspace":"demo","mode":"best"}}'
+```
+
+`commit mode=best` 优先提交被超参搜索标记为 `is_best` 的模型；没有搜索记录时退回验证集准确率最高者。
+下一步是[超参搜索](/guide/search/)或[推理与投票](/guide/infer/)。

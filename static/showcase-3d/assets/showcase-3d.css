@@ -1,0 +1,780 @@
+/* FakeDream · 交易日切片 3D 展示页 · 墨玉暗场
+ *
+ * 结构：body > .fd3d-app
+ *   .fd3d-stage            3D 舞台（perspective）
+ *     .fd3d-parallax       指针视差（±2.4°）
+ *       .fd3d-camera       固定斜上视角
+ *         .fd3d-chain      整串容器（切片绝对定位，相对 playhead 排布）
+ *           .fd3d-slice    每个交易日一片
+ *   .fd3d-overlay          暗角 / 底部渐隐（屏幕层）
+ *   .fd3d-top / .fd3d-card / .fd3d-dock   HUD
+ *
+ * 切片的不透明度走 --a（玻璃 0.055 → 纸 0.8），不是元素 opacity：
+ * 这样选中片变成"实体纸卡"时，字仍然是清晰的。元素 opacity 只用于距离衰减。
+ */
+
+:root {
+  --fd3d-bg: #0a0a09;
+  --fd3d-bg-2: #141412;
+  --fd3d-paper: #f4f1e8;
+  --fd3d-ink: #151513;
+  --fd3d-muted: rgba(244, 241, 232, 0.42);
+  --fd3d-faint: rgba(244, 241, 232, 0.24);
+  --fd3d-line: rgba(244, 241, 232, 0.13);
+  /* 涨 / 跌：棕色 / 灰色（单色墨系里唯一的有彩色，只用在箭头） */
+  --fd3d-up: #c08a52;
+  --fd3d-up-ink: #8a5624;
+  --fd3d-down: #9a9a94;
+  --fd3d-down-ink: #6e6e68;
+  --fd3d-serif: 'Fraunces', 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  --fd3d-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --fd3d-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, 'Noto Sans Mono', monospace;
+  --fd3d-ease: cubic-bezier(0.22, 1, 0.3, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  color: var(--fd3d-paper);
+  font-family: var(--fd3d-sans);
+  background:
+    radial-gradient(42% 40% at 66% 40%, rgba(244, 241, 232, 0.05), rgba(244, 241, 232, 0) 72%),
+    radial-gradient(120% 90% at 62% 6%, #1d1d19 0%, #111110 36%, #060606 100%);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 纸纹 / 噪点：一层很淡的颗粒，让大片暗场不发"塑料" */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
+}
+
+.fd3d-app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3D 舞台                                                             */
+/* ------------------------------------------------------------------ */
+
+.fd3d-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: 1500px;
+  perspective-origin: 50% 44%;
+  cursor: default;
+  touch-action: pan-y;
+}
+
+.fd3d-parallax,
+.fd3d-camera,
+.fd3d-chain {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.fd3d-parallax {
+  left: 62%;
+  top: 53%;
+  transition: transform 0.5s ease-out;
+}
+
+.fd3d-camera {
+  transform: translateZ(-260px) rotateX(20deg) rotateY(-24deg) scale3d(1.2, 1.2, 1.2);
+}
+
+/* 切片：230×320，中心落在链的原点；--fan 由脚本写入 */
+.fd3d-slice {
+  position: absolute;
+  left: -115px;
+  top: -160px;
+  display: block;
+  width: 230px;
+  height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  appearance: none;
+  border: 1px solid rgba(244, 241, 232, 0.26);
+  border-top-color: rgba(255, 255, 255, 0.4);
+  border-bottom-color: rgba(244, 241, 232, 0.14);
+  border-radius: 3px;
+  background-color: rgba(244, 241, 232, 0.06);
+  background: rgb(244 241 232 / var(--a, 0.06));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -30px 50px -30px rgba(0, 0, 0, 0.32),
+    0 calc(var(--w, 0) * 18px) calc(var(--w, 0) * 55px) rgba(0, 0, 0, calc(var(--w, 0) * 0.42));
+  color: var(--fd3d-paper);
+  font: inherit;
+  text-align: left;
+  transform-origin: 50% 50%;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.3s ease;
+}
+
+/* 刻度纸：极淡的横向账本线，只在半透明时隐约出现 */
+.fd3d-slice::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(244, 241, 232, 0.07) 0 1px,
+    rgba(244, 241, 232, 0) 1px 26px
+  );
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.25));
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.25));
+}
+
+/* 玻璃高光：左上亮、右下淡 */
+.fd3d-slice::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(255, 255, 255, 0) 38%,
+    rgba(255, 255, 255, 0.015) 76%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+}
+
+.fd3d-slice:hover {
+  border-color: rgba(244, 241, 232, 0.52);
+}
+
+.fd3d-slice:focus-visible {
+  outline: 1px solid rgba(244, 241, 232, 0.85);
+  outline-offset: 2px;
+}
+
+/* 书脊：重叠后唯一露出的 48px，竖排日期 + 涨跌点 */
+.fd3d-slice__spine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: 48px;
+  padding-top: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-right: 1px solid rgba(244, 241, 232, 0.2);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.1));
+  opacity: clamp(0, calc(1 - var(--w, 0) * 1.6), 1);
+}
+
+.fd3d-slice__date {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-family: var(--fd3d-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: rgba(244, 241, 232, 0.78);
+}
+
+.fd3d-slice__mark {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--fd3d-mono);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.fd3d-slice[data-dir='up'] .fd3d-slice__mark {
+  color: var(--fd3d-up);
+}
+
+.fd3d-slice[data-dir='down'] .fd3d-slice__mark {
+  color: var(--fd3d-down);
+}
+
+/* 正面：只在升起时出现，墨字写在渐渐变成纸面的切片上 */
+.fd3d-slice__face {
+  position: absolute;
+  inset: 0 0 0 48px;
+  z-index: 2;
+  padding: 28px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+  color: var(--fd3d-ink);
+  opacity: clamp(0, calc(var(--w, 0) * 1.8 - 0.6), 1);
+  pointer-events: none;
+}
+
+.fd3d-slice__week {
+  margin-bottom: 13px;
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: rgba(21, 21, 19, 0.56);
+}
+
+.fd3d-slice__day {
+  font-family: var(--fd3d-serif);
+  font-size: 26px;
+  line-height: 1.08;
+  letter-spacing: 0.005em;
+}
+
+.fd3d-slice__rule {
+  width: 36px;
+  height: 1px;
+  margin: 17px 0 15px;
+  background: rgba(21, 21, 19, 0.28);
+}
+
+.fd3d-slice__close {
+  font-family: var(--fd3d-mono);
+  font-size: 24px;
+  line-height: 1.15;
+}
+
+.fd3d-slice__arrow {
+  margin-left: 6px;
+  font-size: 0.62em;
+  line-height: 1;
+  vertical-align: 0.12em;
+}
+
+.fd3d-slice[data-dir='up'] .fd3d-slice__arrow {
+  color: var(--fd3d-up-ink);
+}
+
+.fd3d-slice[data-dir='down'] .fd3d-slice__arrow {
+  color: var(--fd3d-down-ink);
+}
+
+.fd3d-slice__change {
+  margin-top: 8px;
+  font-family: var(--fd3d-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: rgba(21, 21, 19, 0.72);
+}
+
+/* 串线：穿过整串底边的 1px 细线，两端渐隐 */
+.fd3d-thread {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 1px;
+  transform-origin: 0 50%;
+  background: linear-gradient(
+    90deg,
+    rgba(244, 241, 232, 0) 0%,
+    rgba(244, 241, 232, 0.3) 10%,
+    rgba(244, 241, 232, 0.3) 90%,
+    rgba(244, 241, 232, 0) 100%
+  );
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* 屏幕层：暗角、顶部、信息卡、滑条                                     */
+/* ------------------------------------------------------------------ */
+
+.fd3d-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 105% at 60% 42%, rgba(0, 0, 0, 0) 42%, rgba(3, 3, 3, 0.62) 100%),
+    linear-gradient(180deg, rgba(4, 4, 4, 0.62) 0%, rgba(4, 4, 4, 0) 20%, rgba(4, 4, 4, 0) 66%, rgba(4, 4, 4, 0.78) 100%);
+}
+
+.fd3d-top {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  top: 26px;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  pointer-events: none;
+}
+
+.fd3d-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--fd3d-serif);
+  font-size: 19px;
+  letter-spacing: 0.01em;
+}
+
+.fd3d-brand span {
+  font-family: var(--fd3d-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  color: var(--fd3d-muted);
+}
+
+.fd3d-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-muted);
+  white-space: nowrap;
+}
+
+.fd3d-badge {
+  padding: 4px 8px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  color: var(--fd3d-faint);
+}
+
+.fd3d-line {
+  position: absolute;
+  left: 40px;
+  top: 58px;
+  z-index: 30;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: rgba(244, 241, 232, 0.34);
+  pointer-events: none;
+}
+
+/* 左上：指数折线图 + 当日信息（悬停 / 拖动折线切换日期） */
+.fd3d-side {
+  position: absolute;
+  left: 40px;
+  top: 96px;
+  z-index: 25;
+  width: 396px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fd3d-chart {
+  padding: 13px 16px 9px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(20, 20, 18, 0.62), rgba(9, 9, 8, 0.4));
+  -webkit-backdrop-filter: blur(14px) saturate(0.9);
+  backdrop-filter: blur(14px) saturate(0.9);
+}
+
+.fd3d-chart__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fd3d-chart__title {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--fd3d-muted);
+}
+
+.fd3d-chart__value {
+  font-family: var(--fd3d-mono);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: rgba(244, 241, 232, 0.9);
+}
+
+.fd3d-chart__plot {
+  position: relative;
+  height: 112px;
+  margin-top: 8px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.fd3d-chart__plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.fd3d-chart__grid {
+  stroke: rgba(244, 241, 232, 0.08);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.fd3d-chart__area {
+  fill: url(#chart-fade);
+}
+
+.fd3d-chart__line {
+  fill: none;
+  stroke: rgba(244, 241, 232, 0.52);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.fd3d-chart__cursor {
+  stroke: rgba(244, 241, 232, 0.28);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.fd3d-chart__dot {
+  fill: var(--fd3d-paper);
+  stroke: rgba(10, 10, 9, 0.8);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.fd3d-chart__axis {
+  position: relative;
+  height: 15px;
+  margin-top: 3px;
+}
+
+.fd3d-chart__axis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-family: var(--fd3d-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  color: rgba(244, 241, 232, 0.3);
+  white-space: nowrap;
+}
+
+.fd3d-chart__axis span:first-child {
+  transform: none;
+}
+
+/* 涨跌箭头：棕 / 灰 */
+.fd3d-move {
+  font-family: var(--fd3d-mono);
+  font-size: 0.9em;
+  line-height: 1;
+}
+
+.fd3d-move[data-dir='up'] {
+  color: var(--fd3d-up);
+}
+
+.fd3d-move[data-dir='down'] {
+  color: var(--fd3d-down);
+}
+
+.fd3d-card__stats .fd3d-move {
+  margin-left: 4px;
+}
+
+.fd3d-card {
+  padding: 16px 18px 12px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(20, 20, 18, 0.72), rgba(9, 9, 8, 0.52));
+  -webkit-backdrop-filter: blur(16px) saturate(0.9);
+  backdrop-filter: blur(16px) saturate(0.9);
+}
+
+.fd3d-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fd3d-card__date {
+  font-family: var(--fd3d-serif);
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.fd3d-card__week {
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--fd3d-muted);
+}
+
+.fd3d-card__rule {
+  height: 1px;
+  margin: 11px 0 11px;
+  background: var(--fd3d-line);
+}
+
+.fd3d-card__stats {
+  display: grid;
+  grid-template-columns: 1.15fr 1.15fr 1fr 1fr;
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.fd3d-card__stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fd3d-card__stats dt {
+  margin: 0;
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--fd3d-muted);
+}
+
+.fd3d-card__stats dd {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--fd3d-mono);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  color: rgba(244, 241, 232, 0.9);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fd3d-card__stats dd.is-change {
+  font-size: 13px;
+}
+
+.fd3d-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fd3d-line);
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-faint);
+}
+
+/* 滑条区：底部一条 */
+.fd3d-dock {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 24px;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+}
+
+.fd3d-play {
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  background: rgba(12, 12, 10, 0.4);
+  color: var(--fd3d-muted);
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.fd3d-play:hover {
+  color: var(--fd3d-paper);
+  border-color: rgba(244, 241, 232, 0.36);
+}
+
+.fd3d-play[aria-pressed='true'] {
+  color: var(--fd3d-paper);
+  border-color: rgba(244, 241, 232, 0.5);
+}
+
+.fd3d-play__icon {
+  font-size: 8px;
+  letter-spacing: 0;
+}
+
+.fd3d-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-top: 22px;
+}
+
+.fd3d-bubble {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-muted);
+  white-space: nowrap;
+}
+
+.fd3d-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fd3d-range::-webkit-slider-runnable-track {
+  height: 1px;
+  background: rgba(244, 241, 232, 0.22);
+}
+
+.fd3d-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--fd3d-paper);
+  box-shadow: 0 0 0 4px rgba(244, 241, 232, 0.08);
+}
+
+.fd3d-range::-moz-range-track {
+  height: 1px;
+  background: rgba(244, 241, 232, 0.22);
+}
+
+.fd3d-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fd3d-paper);
+  box-shadow: 0 0 0 4px rgba(244, 241, 232, 0.08);
+}
+
+.fd3d-range:focus-visible {
+  outline: 1px solid rgba(244, 241, 232, 0.6);
+  outline-offset: 4px;
+}
+
+.fd3d-ticks {
+  position: relative;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.fd3d-ticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: rgba(244, 241, 232, 0.26);
+  white-space: nowrap;
+}
+
+.fd3d-ticks span:first-child {
+  transform: none;
+}
+
+/* 窄屏：左上信息列与滑条压缩 */
+@media (max-width: 900px) {
+  .fd3d-side {
+    left: 20px;
+    top: 88px;
+    width: 300px;
+  }
+
+  .fd3d-chart__plot {
+    height: 92px;
+  }
+
+  .fd3d-card {
+    padding: 13px 15px 10px;
+  }
+
+  .fd3d-card__date {
+    font-size: 21px;
+  }
+
+  .fd3d-card__stats {
+    gap: 8px 10px;
+  }
+
+  .fd3d-card__stats dd {
+    font-size: 12.5px;
+  }
+
+  .fd3d-top {
+    left: 20px;
+    right: 20px;
+  }
+
+  .fd3d-line {
+    left: 20px;
+  }
+
+  .fd3d-dock {
+    left: 20px;
+    right: 20px;
+    gap: 14px;
+  }
+
+  .fd3d-meta #range {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd3d-parallax {
+    transition: none;
+  }
+}

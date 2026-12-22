@@ -1,0 +1,105 @@
+---
+title: 配置
+description: 配置分层、全部设置项、环境变量映射，以及 config-set 的写入位置。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 1. 分层与优先级
+
+```text
+默认值  →  配置文件  →  环境变量 FAKEDREAM_*  →  命令行
+```
+
+- 配置文件默认在 `<data-root>/config/fakedream.json`；`--config` 指定的文件**必须已存在**。
+- 环境变量名 = `FAKEDREAM_` + 键名大写、点换成下划线，例如
+  `server.port` → `FAKEDREAM_SERVER_PORT`，`logging.level` → `FAKEDREAM_LOGGING_LEVEL`。
+- 命令行只覆盖显式给出的值；`--print` 打印最终生效的配置后退出，不监听。
+- `config` 命令的每一项都带 `source`，能看出值来自哪一层。
+
+## 2. 全部设置
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `server.host` | `127.0.0.1` | 只听回环；非回环地址拒绝启动 |
+| `server.port` | `8899` | 0 = 系统分配（实际端口见横幅） |
+| `server.worker_threads` | `4` | 连接线程数；事件订阅上限为 `threads − 1` |
+| `server.static_root` | 空 | 前端产物目录 |
+| `server.events_enabled` | `true` | 关闭时 `/v1/events` 返回 501 |
+| `server.heartbeat_seconds` | `15` | 事件流空闲保活间隔 |
+| `tool.threads` | `0` | 0 = CPU 核数 |
+| `tool.log_ring_size` | `200` | 事件重放保留行数 |
+| `train.device` | `auto` | torch 设备：`auto` / `cpu` / `cuda` |
+| `sandbox.timeout_seconds` | `60` | 单个用户脚本的墙钟上限 |
+| `logging.level` | `info` | `trace|debug|info|warning|error|critical|off` |
+| `logging.console` | `true` | 是否输出到 stderr |
+| `logging.file` | `true` | 是否写 `<data-root>/logs/fakedream.log` |
+| `logging.max_file_bytes` | `10485760` | 轮转阈值 |
+| `logging.max_files` | `5` | 保留文件数 |
+| `data_root` | 空 | 数据根；命令行/环境变量优先 |
+
+## 3. 配置文件示例
+
+```json title="fd_data/config/fakedream.json"
+{
+  "server": {
+    "port": 8899,
+    "worker_threads": 8,
+    "static_root": "<repo>/ui/dist"
+  },
+  "logging": { "level": "info" },
+  "tool": { "log_ring_size": 500 },
+  "train": { "device": "cpu" },
+  "sandbox": { "timeout_seconds": 120 }
+}
+```
+
+<Aside type="caution">
+  配置文件必须是 JSON 对象；未知键会让启动失败（防止拼写错误被静默忽略），而不是警告。
+</Aside>
+
+## 4. 用命令读写
+
+```bash
+# 查看全部
+curl -s "$BASE/v1/command" -H 'Content-Type: application/json' \
+     -d '{"command":"config"}' | jq '.data.entries'
+
+# 查看单个键
+curl -s "$BASE/v1/command" -H 'Content-Type: application/json' \
+     -d '{"command":"config","args":{"key":"server.port"}}'
+
+# 写入（写到当前进程实际读取的那个文件）
+curl -s "$BASE/v1/command" -H 'Content-Type: application/json' \
+     -d '{"command":"config-set","args":{"set":["logging.level=debug","tool.threads=8"]}}'
+```
+
+`config-set` 规则：
+
+- 支持多个 `key=value`，写入后**立即生效**；
+- 未知键 404，越界/类型错误 400，缺少 `=` 400；
+- 文件里的其它键原样保留；写入是原子替换，不会留下半个 JSON；
+- 写进去的值一定能被下一次启动读回来。
+
+## 5. 环境变量示例
+
+```bash
+FAKEDREAM_SERVER_PORT=9000 \
+FAKEDREAM_LOGGING_LEVEL=debug \
+FAKEDREAM_TRAIN_DEVICE=cpu \
+python -m fakedream --data-root ./fd_data
+```
+
+## 6. 与代码里的 `train.device` 的关系
+
+配置里的 `train.device` 是**默认值**。单次训练还可以用命令参数 `device` 或算法参数
+`device` 覆盖，优先级：
+
+```text
+算法参数 device  >  命令 device  >  配置 train.device  >  auto（有 CUDA 用 CUDA）
+```
+
+## 7. 只影响文档站的配置
+
+`doc/astro.config.mjs` 里的 `site` 只用于生成站点地图/绝对链接；`base` 默认关闭。
+如果要部署到 `https://example.com/doc/`，把 `base: '/doc'` 打开即可。

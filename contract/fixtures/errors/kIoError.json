@@ -1,0 +1,8 @@
+{
+  "code": "kIoError",
+  "description": "a filesystem operation failed; the request may be retried",
+  "http": 500,
+  "number": 1004,
+  "reason": "requires a filesystem failure",
+  "retryable": true
+}

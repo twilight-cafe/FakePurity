@@ -1,0 +1,8 @@
+{
+  "code": "kModelLoadFailed",
+  "description": "the model envelope or payload cannot be loaded",
+  "http": 422,
+  "number": 2003,
+  "reason": "requires a model file that disappears",
+  "retryable": false
+}

@@ -1,0 +1,16 @@
+{
+  "args": {},
+  "command": "diagnose",
+  "expect": {
+    "has": [
+      "checks",
+      "text",
+      "version"
+    ],
+    "non_empty": [
+      "checks"
+    ],
+    "ok": true,
+    "status": 200
+  }
+}

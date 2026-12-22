@@ -1,0 +1,14 @@
+{
+  "args": {},
+  "command": "config",
+  "expect": {
+    "has": [
+      "entries"
+    ],
+    "non_empty": [
+      "entries"
+    ],
+    "ok": true,
+    "status": 200
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "codes": [
+    {
+      "code": "kInvalidArgument",
+      "description": "the request is malformed or an argument is out of range",
+      "exit_code": 2,
+      "http": 400,
+      "number": 1000,
+      "retryable": false
+    },
+    {
+      "code": "kNotFound",
+      "description": "the requested workspace, model, job or file does not exist",
+      "exit_code": 3,
+      "http": 404,
+      "number": 1001,
+      "retryable": false
+    },
+    {
+      "code": "kConflict",
+      "description": "the request conflicts with the current state",
+      "exit_code": 3,
+      "http": 409,
+      "number": 1002,
+      "retryable": false
+    },
+    {
+      "code": "kParseError",
+      "description": "the request body is not valid JSON",
+      "exit_code": 2,
+      "http": 400,
+      "number": 1003,
+      "retryable": false
+    },
+    {
+      "code": "kIoError",
+      "description": "a filesystem operation failed; the request may be retried",
+      "exit_code": 4,
+      "http": 500,
+      "number": 1004,
+      "retryable": true
+    },
+    {
+      "code": "kDatabaseError",
+      "description": "a SQLite operation failed; the request may be retried",
+      "exit_code": 4,
+      "http": 500,
+      "number": 1005,
+      "retryable": true
+    },
+    {
+      "code": "kAlgorithmUnavailable",
+      "description": "the selected algorithm is not available on this host",
+      "exit_code": 5,
+      "http": 409,
+      "number": 2000,
+      "retryable": false
+    },
+    {
+      "code": "kTrainingFailed",
+      "description": "training could not produce a usable model",
+      "exit_code": 5,
+      "http": 422,
+      "number": 2001,
+      "retryable": false
+    },
+    {
+      "code": "kCancelled",
+      "description": "the job was cancelled by the client",
+      "exit_code": 6,
+      "http": 499,
+      "number": 2002,
+      "retryable": true
+    },
+    {
+      "code": "kModelLoadFailed",
+      "description": "the model envelope or payload cannot be loaded",
+      "exit_code": 5,
+      "http": 422,
+      "number": 2003,
+      "retryable": false
+    },
+    {
+      "code": "kInferenceFailed",
+      "description": "inference could not score the input",
+      "exit_code": 5,
+      "http": 422,
+      "number": 2004,
+      "retryable": false
+    },
+    {
+      "code": "kNotImplemented",
+      "description": "the capability is not implemented on this host",
+      "exit_code": 5,
+      "http": 501,
+      "number": 2005,
+      "retryable": false
+    },
+    {
+      "code": "kPreprocessFailed",
+      "description": "preprocessing could not produce a dataset",
+      "exit_code": 5,
+      "http": 422,
+      "number": 2006,
+      "retryable": false
+    },
+    {
+      "code": "kScriptRejected",
+      "description": "the preprocessing script violates the FD-Lua subset",
+      "exit_code": 5,
+      "http": 400,
+      "number": 2007,
+      "retryable": false
+    },
+    {
+      "code": "kDeviceUnavailable",
+      "description": "the requested device has no implementation for this algorithm",
+      "exit_code": 5,
+      "http": 409,
+      "number": 2008,
+      "retryable": false
+    },
+    {
+      "code": "kResourceLimitExceeded",
+      "description": "a declared limit was exceeded; retry with a smaller input",
+      "exit_code": 5,
+      "http": 429,
+      "number": 3000,
+      "retryable": true
+    },
+    {
+      "code": "kInternal",
+      "description": "an unexpected internal error occurred",
+      "exit_code": 5,
+      "http": 500,
+      "number": 5000,
+      "retryable": false
+    }
+  ],
+  "schema_version": "1"
+}

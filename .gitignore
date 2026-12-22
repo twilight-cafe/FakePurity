@@ -1,0 +1,129 @@
+# ===========================================================================
+# FakePurity - repository hygiene
+#
+# Layout covered here:
+#   python/        the HTTP host (Python package, tests, runtime data)
+#   sdk/           the TypeScript client
+#   simple-web/    the React console
+#   static/        the V2 static workbench served by the host
+#   contract/      schemas, fixtures and tool tests
+#   docs/          the Astro Starlight site
+#   scripts/       repository-level gates and offline research scripts
+#   third_party/   placeholder for vendored files (nothing vendored today)
+#
+# Verified in both directions after every change:
+#   git ls-files -ci --exclude-standard   -> must print nothing
+#   git status --short                    -> must only show intended changes
+# ===========================================================================
+
+# ---------------------------------------------------------------------------
+# Python: byte code, environments, packaging
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+.Python
+.installed.cfg
+*.egg
+*.egg-info/
+pip-wheel-metadata/
+
+# Wheels are not tracked; a future vendored wheel is re-admitted at the bottom.
+*.whl
+
+# One virtual environment for the whole repository, at the root.
+.venv/
+venv/
+env/
+ENV/
+.venv-*/
+
+# Coverage and test output
+.coverage
+.coverage.*
+.coverage-shards/
+coverage.xml
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+python/.runtime/
+python/tests/.runtime/
+python/coverage/
+
+# A host started from the package writes here unless --data-root says otherwise
+fd_data/
+python/fd_data/
+
+# ---------------------------------------------------------------------------
+# Node / TypeScript
+# ---------------------------------------------------------------------------
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Playwright output is timestamped per run and kept between runs on purpose.
+simple-web/.e2e-data/
+simple-web/.e2e-artifacts/
+test-results/
+playwright-report/
+
+# ---------------------------------------------------------------------------
+# Docs site
+# ---------------------------------------------------------------------------
+docs/.astro/
+docs/dist/
+python/doc/.astro/
+python/doc/dist/
+
+# ---------------------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------------------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------------
+# Secrets and local overrides
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.json
+
+# ---------------------------------------------------------------------------
+# Repository checks and scratch space
+# ---------------------------------------------------------------------------
+build/
+.tmp/
+*.log
+
+# Local research artefacts: generated reports, papers, decks and the datasets
+# they were computed from stay outside version control.
+reports/
+external_data/
+.screenshots/
+
+# Local planning and account-sync notes, not part of the repository.
+/SYNC.md
+/spec.md
+/tasks.md
+
+# The hygiene gate requires the wheel re-admission pattern even though nothing
+# is vendored under third_party/ today.
+!third_party/vendor/wheels/*.whl

@@ -1,0 +1,95 @@
+---
+title: FakeDream
+description: 单机、可复现的表格机器学习服务：两步预处理、滑窗、多算法训练、五种超参搜索、投票推理，全部通过 HTTP 调用。
+template: splash
+hero:
+  tagline: 从一份表格到可复现的模型投票，只需要 HTTP 调用。
+  image:
+    file: ../../assets/logo.svg
+    alt: FakeDream
+  actions:
+    - text: 快速开始
+      link: /getting-started/
+      icon: right-arrow
+      variant: primary
+    - text: 命令参考
+      link: /reference/commands/
+      icon: document
+---
+
+import { Card, CardGrid, LinkCard, Aside } from '@astrojs/starlight/components';
+
+FakeDream 是一个跑在本机回环地址上的机器学习工作台：**切分 → 变换 → 训练 → 超参搜索 →
+提交 → 推理**，每一步都是一条 HTTP 命令。数据落在项目下的 `fd_data/`，工作区之间彼此隔离，
+推理输入与结果按内容哈希命名，同样的输入重跑一次是空操作；模型信封记录训练时间与训练标识，
+重复训练会生成新模型而不是覆盖旧模型。
+
+<CardGrid>
+  <Card title="两步预处理" icon="setting">
+    先按列或按随机种子切出 train / verify / test，再对每个切分执行同一套步骤链；切分事实与变换
+    分开落盘，可以分别重跑。
+  </Card>
+  <Card title="滑窗与热身" icon="rocket">
+    `window=N` 把每个特征展开成 N 列，用前 N−1 行的特征与标签预测第 N 行；verify/test 可用训练集
+    尾部或另一个工作区的单行模型热身。
+  </Card>
+  <Card title="多种训练后端" icon="puzzle">
+    scikit-learn、LightGBM、XGBoost 与 PyTorch（LSTM / GRU / Transformer / Mamba / xLSTM），
+    参数全部开放，CPU 与 CUDA 可切换。
+  </Card>
+  <Card title="七种搜索策略" icon="magnifier">
+    随机、网格、贝叶斯 TPE、模拟退火、耦合模拟退火（CSA）、Perpetual CSA 与量子启发模拟退火（QISA）；
+    打分固定用验证集，只保留每个算法的获胜模型。
+  </Card>
+</CardGrid>
+
+## 一次完整的调用长什么样
+
+```bash
+# 1. 建工作区，把表格传进 data/
+curl -s -X POST localhost:8899/v1/workspaces \
+     -H 'Content-Type: application/json' -d '{"name":"demo"}'
+curl -s -X POST "localhost:8899/v1/workspaces/demo/files?target=data&name=prices.csv" \
+     -H 'Content-Type: application/octet-stream' --data-binary @prices.csv
+
+# 2. 一条流程链走完：排序、日期特征、滑窗、切分
+curl -s -X POST localhost:8899/v1/command -H 'Content-Type: application/json' -d '{
+  "command":"preprocess",
+  "args":{"workspace":"demo","source":"prices.csv","label":"next_day_up","ids":["symbol"],
+          "steps":[{"type":"sort","params":{"by":["date","symbol"]}},
+                   {"type":"date_cyclic","params":{"periods":["weekday","month"]}},
+                   {"type":"window","params":{"n":3}},
+                   {"type":"split","params":{"split":{"by":"column","column":"part",
+                     "assign":{"train":"train","verify":"verify","test":"test"}}}}]}}'
+
+# 3. 训练、提交、投票推理
+curl -s -X POST localhost:8899/v1/command -H 'Content-Type: application/json' -d '{
+  "command":"train","args":{"workspace":"demo","algorithms":[
+    {"library":"sklearn","algorithm":"logistic_regression"},
+    {"library":"lightgbm","algorithm":"gbdt","params":{"n_estimators":200}}]}}'
+curl -s -X POST localhost:8899/v1/command -H 'Content-Type: application/json' -d '{
+  "command":"commit","args":{"workspace":"demo","mode":"best"}}'
+curl -s -X POST localhost:8899/v1/command -H 'Content-Type: application/json' -d '{
+  "command":"infer","args":{"workspace":"demo","table":"test","voting_strategy":"majority"}}'
+```
+
+<Aside type="tip" title="先看结果，再读细节">
+  结果文件在 `fd_data/workspaces/demo/infer/result/<hash>.csv`，是「输入的全部列 + 末尾一列
+  `model_prediction`」，可以逐行对照原始数据。
+</Aside>
+
+## 从哪里开始
+
+<CardGrid>
+  <LinkCard title="五分钟上手" href="/getting-started/" description="安装、启动、跑通第一条链路。" />
+  <LinkCard title="预处理" href="/guide/preprocess/" description="切分、内置步骤、日期特征、沙箱与滑窗。" />
+  <LinkCard title="训练与搜索" href="/guide/train/" description="算法矩阵、参数、指标与七种搜索策略。" />
+  <LinkCard title="命令与视图" href="/reference/commands/" description="10 个命令、只读端点、错误码与事件流。" />
+</CardGrid>
+
+## 设计上的几条硬约束
+
+- **只监听回环地址**：`127.0.0.1` / `::1` / `localhost`，单机单租户，没有登录。
+- **一切能力都在 HTTP 上**：进程没有子命令；统一入口 `POST /v1/command`，其余是只读视图与上传。
+- **工作区隔离**：工作区之间不共享数据或模型；推理只使用本工作区已提交的模型。
+- **不编造数字**：视图要么给真实计数，要么明确标记 `has_database` / `has_handoff`。

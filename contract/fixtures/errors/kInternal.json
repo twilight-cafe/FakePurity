@@ -1,0 +1,8 @@
+{
+  "code": "kInternal",
+  "description": "an unexpected internal error occurred",
+  "http": 500,
+  "number": 5000,
+  "reason": "the fault handler refuses to be triggered on purpose",
+  "retryable": false
+}

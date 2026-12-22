@@ -1,0 +1,8 @@
+{
+  "code": "kAlgorithmUnavailable",
+  "description": "the selected algorithm is not available on this host",
+  "http": 409,
+  "number": 2000,
+  "reason": "needs a hand-off database before the algorithm lookup runs",
+  "retryable": false
+}

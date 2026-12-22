@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FakeDream · 操作指南</title>
+    <meta name="description" content="FakeDream 本地工作台操作指南：开始页、高级模式、数据准备、3D 展示、训练、评估、推理与成果展示。" />
+    <link rel="stylesheet" href="./guide.css" />
+    <link rel="stylesheet" href="../site-overrides.css" />
+    <link rel="stylesheet" href="../page-transition.css" />
+  </head>
+  <body>
+    <img class="fd-guide-bg" src="../showcase-3d/assets/candle-bg.png" alt="" aria-hidden="true" />
+    <div class="fd-guide-vignette" aria-hidden="true"></div>
+
+    <main class="fd-guide-wrap">
+      <header class="fd-guide-top">
+        <img src="../showcase-3d/assets/knot-mark.png" alt="" />
+        <b>FakeDream</b>
+        <span>LOCAL BACKEND · GUIDE</span>
+        <a class="fd-guide-back" href="../start-ui/knot/index.html?intro=0">← 返回开始页</a>
+      </header>
+
+      <div class="fd-guide-kicker">FakeDream · 沪深300方向预测系统</div>
+      <h1>操作指南 <em>Guide</em></h1>
+      <span class="fd-guide-en">CSI 300 · NEXT-DAY DIRECTION · LOCAL WORKBENCH</span>
+      <p class="fd-guide-intro">
+        这是一份本地后端工作台指南。页面数据、训练、提交和推理全部来自本机 Python 后端 /v1；
+        文件上传后会写入当前工作区，不会上传到云端。
+      </p>
+
+      <div class="fd-guide-grid">
+        <section class="fd-guide-section">
+          <h2>01 开始页 <small>START</small></h2>
+          <p>首页是 KNOT 开场动画，结束后出现两张模式卡片。</p>
+          <ol>
+            <li>看开场动画，或点右下角「跳过开场」。</li>
+            <li>「入门模式」使用示例 CSV，真实执行预处理、训练和提交。</li>
+            <li>「高级模式」进入完整 9 屏流程。</li>
+          </ol>
+        </section>
+
+        <section class="fd-guide-section">
+          <h2>02 创建工作区 <small>WORKSPACE</small></h2>
+          <p>高级模式第一屏是工作区。页面会自动选择后端已有工作区，也可以新建。</p>
+          <ol>
+            <li>直接点「创建」，或保持默认名称。</li>
+            <li>点「进入数据准备 →」。</li>
+            <li>左上角「← 开始页」随时可以回首页。</li>
+          </ol>
+        </section>
+
+        <section class="fd-guide-section">
+          <h2>03 数据准备 <small>DATA PREP</small></h2>
+          <p>进入 3D 数据流页面后：</p>
+          <ol>
+            <li>点「使用示例 CSV」，或拖入自己的 CSV。</li>
+            <li>文件会先上传到当前工作区，再读取行列。</li>
+            <li>选择「按列切分」或「按时间切分」，点「开始预处理」。</li>
+            <li>预处理到 100% 后点「展示 →」。</li>
+          </ol>
+          <p class="fd-guide-note"><b>注意：</b>不点「开始预处理」直接点下一步会停在预处理页；这是正常流程限制。</p>
+        </section>
+
+        <section class="fd-guide-section">
+          <h2>04 3D 交易切片 <small>3D SLICES</small></h2>
+          <p>展示页每一片代表一个真实交易日。</p>
+          <ul>
+            <li>点击任意切片，选中该交易日。</li>
+            <li>拖动底部单日时间轴，切换日期。</li>
+            <li>点「按日回放 →」查看当天的开盘、收盘、涨跌。</li>
+            <li>右下角可以回到训练页。</li>
+          </ul>
+        </section>
+
+        <section class="fd-guide-section">
+          <h2>05 成果展示 <small>SHOWCASE</small></h2>
+          <p>简单模式或高级模式到达最终报告后，会自动进入同一个成果展示页。</p>
+          <ul>
+            <li>01 历史行情：收盘曲线和训练/验证/测试分段</li>
+            <li>02 模型对比：两条基线与投票总模型</li>
+            <li>03 按日回看：当日已知、预测和事后验证</li>
+            <li>← 返回报告：回到各自模式的最终报告页</li>
+          </ul>
+        </section>
+
+        <section class="fd-guide-section">
+          <h2>06 常见问题 <small>TROUBLESHOOTING</small></h2>
+          <ul>
+            <li>页面打不开：确认地址是 <code>http://127.0.0.1:8899/</code>，不要直接双击 HTML。</li>
+            <li>端口 8899 被占用：后端已经开着，直接打开地址。</li>
+            <li>3D 不显示：确认通过 <code>run.ps1</code> 或 <code>FakeDream.exe</code> 启动；脚本和图片需要 HTTP 访问。</li>
+            <li>想重新开始：刷新页面，或从开始页重新进入。</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="fd-guide-note">
+        <b>本版边界：</b>连接本机 Python 后端；页面、训练、推理与展示数据来自 /v1。
+      </div>
+
+      <footer class="fd-guide-foot">
+        LOCAL · SINGLE TENANT · NO CLOUD · LOCAL BACKEND
+      </footer>
+    </main>
+  </body>
+</html>

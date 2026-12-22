@@ -1,0 +1,14 @@
+{
+  "args": {
+    "set": [
+      "nonsense"
+    ]
+  },
+  "command": "config-set",
+  "expect": {
+    "error": "kInvalidArgument",
+    "message": "setting 'nonsense' is not of the form key=value",
+    "ok": false,
+    "status": 400
+  }
+}

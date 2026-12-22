@@ -1,0 +1,9 @@
+{
+  "names": ["a", "b", "c"],
+  "kinds": {"a": "number", "b": "number", "c": "number"},
+  "rows": [
+    [1, 2, 3],
+    [4, 5],
+    [6, null, 8]
+  ]
+}

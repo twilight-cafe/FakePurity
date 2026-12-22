@@ -1,0 +1,88 @@
+{
+  "command": "infer",
+  "workspace": "fx-infer",
+  "files": [
+    {
+      "target": "data",
+      "name": "prices.csv",
+      "path": "datasets/prices.csv"
+    }
+  ],
+  "setup": [
+    {
+      "command": "preprocess",
+      "args": {
+        "workspace": "fx-infer",
+        "source": "prices.csv",
+        "label": "next_day_up",
+        "ids": [
+          "symbol"
+        ],
+        "steps": [
+          {
+            "type": "sort",
+            "params": {
+              "by": [
+                "date",
+                "symbol"
+              ]
+            }
+          },
+          {
+            "type": "split",
+            "params": {
+              "split": {
+                "by": "column",
+                "column": "part",
+                "assign": {
+                  "train": "train",
+                  "verify": "verify",
+                  "test": "test"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "command": "train",
+      "args": {
+        "workspace": "fx-infer",
+        "library": "lightgbm",
+        "algorithm": "gbdt",
+        "seed": 3,
+        "params": {
+          "n_estimators": 5,
+          "num_leaves": 3
+        }
+      }
+    },
+    {
+      "command": "commit",
+      "args": {
+        "workspace": "fx-infer",
+        "mode": "all"
+      }
+    }
+  ],
+  "args": {
+    "workspace": "fx-infer",
+    "table": "verify"
+  },
+  "expect": {
+    "ok": true,
+    "status": 200,
+    "has": [
+      "stage",
+      "result_hash",
+      "row_count",
+      "model_hashes",
+      "text"
+    ],
+    "non_empty": [
+      "result_hash",
+      "model_hashes"
+    ]
+  }
+}

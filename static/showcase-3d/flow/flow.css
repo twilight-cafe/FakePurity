@@ -1,0 +1,1814 @@
+/* FakeDream · 新 UI · 数据准备流程
+ *
+ * 一页两态：上传（立方体 + 悬浮面板）→ 预处理（立方体化为紧密叠放的切片）
+ * → 展示（悬浮 UI 消失，切片移到中央放大、视角转向现有斜上视角，折线图/信息栏展开）。
+ * 最终展示层直接复用 ../index.html 的结构与 ../src/index.js，保证与现有页面一致。
+ *
+ * 依赖 ../assets/showcase-3d.css 的变量与 .fd3d-* 基础样式。
+ */
+
+/* ------------------------------------------------------------------ */
+/* 页面骨架                                                            */
+/* ------------------------------------------------------------------ */
+
+.fdflow-app [hidden] {
+  display: none !important;
+}
+
+.fdflow-app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--fd3d-paper);
+  font-family: var(--fd3d-sans);
+}
+
+/* 从开始页带过来的蜡烛图：高透明度，铺满所有高级页状态 */
+.fdflow-candles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.fdflow-next {
+  position: absolute;
+  right: 40px;
+  bottom: 86px;
+  z-index: 65;
+  display: none;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  background: rgba(12, 12, 10, 0.72);
+  color: var(--fd3d-paper);
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+}
+
+.fdflow-app.is-done .fdflow-next,
+.fdflow-app.is-showcase .fdflow-next {
+  display: inline-flex;
+}
+
+.fdflow-next:hover {
+  border-color: rgba(244, 241, 232, 0.5);
+}
+
+.fdflow-group__next {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  color: var(--fd3d-paper);
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+}
+
+.fdflow-group__next:hover {
+  border-color: rgba(244, 241, 232, 0.48);
+}
+
+.fdflow-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 100% at 62% 36%, rgba(0, 0, 0, 0) 40%, rgba(3, 3, 3, 0.62) 100%),
+    linear-gradient(180deg, rgba(4, 4, 4, 0.55) 0%, rgba(4, 4, 4, 0) 22%, rgba(4, 4, 4, 0) 68%, rgba(4, 4, 4, 0.72) 100%);
+}
+
+/* ------------------------------------------------------------------ */
+/* 3D 舞台：立方体 → 切片                                              */
+/* ------------------------------------------------------------------ */
+
+.fdflow-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 1300px;
+  perspective-origin: 50% 38%;
+  transition: opacity 0.5s ease;
+}
+
+.fdflow-camera {
+  position: absolute;
+  left: 62%;
+  top: 44%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transition: none;
+}
+
+/* 立方体：对角线视角（front / right / top 三个面可见） */
+.fdflow-cube {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 190px;
+  height: 190px;
+  margin: -95px 0 0 -95px;
+  transform-style: preserve-3d;
+  opacity: 0;
+  transform: scale(0.03);
+  transition: opacity 0.6s ease, transform 1.45s var(--fd3d-ease);
+}
+
+.fdflow-cube.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.fdflow-cube__float {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: none;
+}
+
+.fdflow-cube.is-grown .fdflow-cube__float {
+  animation: fdflow-float 7.5s ease-in-out infinite;
+}
+
+.fdflow-cube__body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(-20deg) rotateY(-32deg);
+  transition: transform 2.2s var(--fd3d-ease), opacity 1.6s ease;
+}
+
+.fdflow-app.is-slicing .fdflow-cube__body {
+  transform: rotateX(0deg) rotateY(0deg);
+}
+
+.fdflow-app.is-sliced .fdflow-cube {
+  opacity: 0;
+  transform: scale(0.96) translateY(-8px);
+}
+
+.fdflow-cube__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid rgba(244, 241, 232, 0.48);
+  background: rgb(244 241 232 / 0.16);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.025),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  backface-visibility: hidden;
+}
+
+.fdflow-cube__face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(244, 241, 232, 0.055) 0 1px,
+    rgba(244, 241, 232, 0) 1px 24px
+  );
+}
+
+.fdflow-cube__face.is-front {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 16px;
+  transform: translateZ(95px);
+}
+
+.fdflow-cube__face.is-back {
+  transform: rotateY(180deg) translateZ(95px);
+}
+
+.fdflow-cube__face.is-right {
+  display: flex;
+  align-items: flex-end;
+  padding: 12px;
+  transform: rotateY(90deg) translateZ(95px);
+}
+
+.fdflow-cube__face.is-left {
+  transform: rotateY(-90deg) translateZ(95px);
+}
+
+.fdflow-cube__face.is-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 12px;
+  transform: rotateX(90deg) translateZ(95px);
+}
+
+.fdflow-cube__face.is-bottom {
+  transform: rotateX(-90deg) translateZ(95px);
+}
+
+.fdflow-cube__file {
+  overflow: hidden;
+  font-family: var(--fd3d-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(244, 241, 232, 0.88);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fdflow-cube__size {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-cube__hint,
+.fdflow-cube__axis {
+  font-family: var(--fd3d-mono);
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: var(--fd3d-faint);
+}
+
+.fdflow-cube__shadow {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 230px;
+  height: 34px;
+  margin: 26px 0 0 -115px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 70%);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+/* 切片：12 片，正视、紧密叠放（沿 z 叠，x/y 微错位露出边缘） */
+.fdflow-stack {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 220px;
+  height: 300px;
+  margin: -150px 0 0 -110px;
+  transform-style: preserve-3d;
+  opacity: 0;
+  transition: transform 2.3s var(--fd3d-ease), opacity 1.8s ease;
+}
+
+.fdflow-app.is-sliced .fdflow-stack {
+  opacity: 1;
+}
+
+.fdflow-slice {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid rgba(244, 241, 232, 0.28);
+  border-radius: 2px;
+  background: rgb(244 241 232 / var(--a, 0.07));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  transform: translate3d(0, 0, -140px) scale(0.88);
+  transition: transform 2.3s var(--fd3d-ease), opacity 1.8s ease;
+  transition-delay: var(--delay, 0ms);
+}
+
+.fdflow-app.is-sliced .fdflow-slice {
+  opacity: 1;
+  transform: translate3d(var(--sx, 0), var(--sy, 0), var(--sz, 0));
+}
+
+.fdflow-slice__grid {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(244, 241, 232, 0.08) 0 1px,
+    rgba(244, 241, 232, 0) 1px 24px
+  );
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.25));
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.25));
+}
+
+.fdflow-slice__top {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  font-family: var(--fd3d-mono);
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: var(--fd3d-faint);
+}
+
+.fdflow-slice__label {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: var(--fd3d-mono);
+  color: rgba(244, 241, 232, 0.88);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+
+.fdflow-slice__label b {
+  font-family: var(--fd3d-serif);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--fd3d-paper);
+}
+
+.fdflow-slice__label span {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--fd3d-muted);
+}
+
+/* 展示过渡：切片移到画面中央、放大、转向现有斜上视角，然后淡出 */
+
+
+
+
+/* ------------------------------------------------------------------ */
+/* 流程 chrome：顶栏 / 步骤条                                           */
+/* ------------------------------------------------------------------ */
+
+.fdflow-top {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  top: 24px;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.fdflow-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--fd3d-serif);
+  font-size: 19px;
+  letter-spacing: 0.01em;
+}
+
+.fdflow-logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+/* 开始页同款 KNOT 3D 图标；字标放大 30%（19 → 24.7px） */
+.fdflow-brand__name {
+  font-family: var(--fd3d-serif);
+  font-size: 24.7px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* 日线展示层也沿用同款 3D 图标 + 放大 30% 字标 */
+.fd3d-brand {
+  align-items: center;
+  gap: 10px;
+}
+
+.fd3d-logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.fd3d-brand__name {
+  font-family: var(--fd3d-serif);
+  font-size: 24.7px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.fdflow-home {
+  pointer-events: auto;
+  padding: 5px 8px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  background: rgba(12, 12, 10, 0.32);
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-muted);
+  text-decoration: none;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.fdflow-home:hover,
+.fdflow-home:focus-visible {
+  color: var(--fd3d-paper);
+  border-color: rgba(244, 241, 232, 0.4);
+}
+
+.fdflow-brand span {
+  font-family: var(--fd3d-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-muted);
+  white-space: nowrap;
+}
+
+.fdflow-badge {
+  padding: 4px 8px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  color: var(--fd3d-faint);
+}
+
+.fdflow-steps {
+  position: absolute;
+  left: 40px;
+  top: 68px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.fdflow-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fd3d-faint);
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  cursor: default;
+}
+
+.fdflow-step__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 50%;
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+
+.fdflow-step.is-current {
+  color: var(--fd3d-paper);
+}
+
+.fdflow-step.is-current .fdflow-step__dot {
+  border-color: rgba(244, 241, 232, 0.58);
+  background: rgba(244, 241, 232, 0.08);
+}
+
+.fdflow-step.is-done {
+  color: var(--fd3d-muted);
+}
+
+.fdflow-step.is-done .fdflow-step__dot {
+  border-color: rgba(244, 241, 232, 0.4);
+  color: rgba(244, 241, 232, 0.65);
+}
+
+.fdflow-step__line {
+  width: 36px;
+  height: 1px;
+  background: var(--fd3d-line);
+}
+
+/* ------------------------------------------------------------------ */
+/* 左上：上传窗口 / 文件信息 / 预处理选项 / 进度                        */
+/* ------------------------------------------------------------------ */
+
+.fdflow-left {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 560px;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.35s ease,
+    transform 0.55s var(--fd3d-ease),
+    left 0.55s var(--fd3d-ease);
+}
+
+/* 文件就位后，左栏从居中滑到左侧，把上部让给立方体 */
+.fdflow-app[data-phase='loaded'] .fdflow-left,
+.fdflow-app[data-phase='preprocess'] .fdflow-left,
+.fdflow-app[data-phase='ready'] .fdflow-left,
+.fdflow-app[data-phase='showcase'] .fdflow-left {
+  left: 40px;
+  transform: translateY(-50%);
+}
+
+.fdflow-upload,
+.fdflow-file,
+.fdflow-options,
+.fdflow-progress {
+  border: 1px solid var(--fd3d-line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(20, 20, 18, 0.72), rgba(9, 9, 8, 0.5));
+  -webkit-backdrop-filter: blur(16px) saturate(0.9);
+  backdrop-filter: blur(16px) saturate(0.9);
+}
+
+.fdflow-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fdflow-panel__kicker {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-panel__meta {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--fd3d-faint);
+}
+
+/* 上传窗口 */
+
+.fdflow-upload {
+  padding: 18px 20px 16px;
+  transition: padding 0.5s var(--fd3d-ease);
+}
+
+.fdflow-upload__title {
+  margin: 10px 0 6px;
+  font-family: var(--fd3d-serif);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.fdflow-upload__line {
+  margin: 0 0 16px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: rgba(244, 241, 232, 0.36);
+}
+
+.fdflow-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 144px;
+  border: 1px dashed rgba(244, 241, 232, 0.24);
+  border-radius: 3px;
+  background: rgba(244, 241, 232, 0.015);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.fdflow-drop:hover,
+.fdflow-drop.is-over {
+  border-color: rgba(244, 241, 232, 0.58);
+  background: rgba(244, 241, 232, 0.04);
+}
+
+.fdflow-drop__icon {
+  padding: 7px 10px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  font-family: var(--fd3d-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-drop__text {
+  font-size: 13px;
+  color: rgba(244, 241, 232, 0.66);
+}
+
+.fdflow-drop__sub {
+  font-family: var(--fd3d-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: var(--fd3d-faint);
+}
+
+.fdflow-upload__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.fdflow-upload__notice {
+  min-height: 16px;
+  margin: 8px 0 0;
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(244, 241, 232, 0.5);
+}
+
+.fdflow-upload__file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fd3d-line);
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+}
+
+.fdflow-upload__file-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(244, 241, 232, 0.7);
+}
+
+.fdflow-upload__file-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: rgba(244, 241, 232, 0.76);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fdflow-text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fd3d-muted);
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fdflow-text-btn:hover {
+  color: var(--fd3d-paper);
+}
+
+.fdflow-hidden-input {
+  display: none;
+}
+
+/* 上传完成后的紧凑态 */
+.fdflow-upload.is-compact {
+  padding: 12px 18px 13px;
+}
+
+.fdflow-upload.is-compact .fdflow-upload__title,
+.fdflow-upload.is-compact .fdflow-upload__line,
+.fdflow-upload.is-compact .fdflow-drop,
+.fdflow-upload.is-compact .fdflow-upload__actions,
+.fdflow-upload.is-compact .fdflow-upload__notice {
+  display: none;
+}
+
+.fdflow-upload.is-compact .fdflow-upload__file {
+  margin-top: 10px;
+}
+
+/* 文件信息方框：从左侧横向展开 */
+
+.fdflow-file {
+  display: grid;
+  grid-template-columns: 1.4fr 0.65fr 1.35fr 0.7fr 0.9fr;
+  max-height: 0;
+  overflow: hidden;
+  border-color: transparent;
+  opacity: 0;
+  clip-path: inset(0 0 100% 0);
+  transform: translateY(-6px);
+  transition:
+    max-height 0.85s var(--fd3d-ease),
+    opacity 0.5s ease,
+    clip-path 1s var(--fd3d-ease),
+    transform 1s var(--fd3d-ease),
+    border-color 0.5s ease;
+}
+
+.fdflow-file.is-open {
+  max-height: 90px;
+  margin-top: -10px;
+  border-color: var(--fd3d-line);
+  border-top-color: transparent;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  opacity: 1;
+  clip-path: inset(0 0 0 0);
+  transform: none;
+}
+
+.fdflow-file__seg {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 12px;
+  border-right: 1px solid var(--fd3d-line);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.fdflow-file.is-open .fdflow-file__seg {
+  opacity: 1;
+  transform: none;
+}
+
+.fdflow-file.is-open .fdflow-file__seg:nth-child(1) {
+  transition-delay: 0.05s;
+}
+.fdflow-file.is-open .fdflow-file__seg:nth-child(2) {
+  transition-delay: 0.1s;
+}
+.fdflow-file.is-open .fdflow-file__seg:nth-child(3) {
+  transition-delay: 0.15s;
+}
+.fdflow-file.is-open .fdflow-file__seg:nth-child(4) {
+  transition-delay: 0.2s;
+}
+.fdflow-file.is-open .fdflow-file__seg:nth-child(5) {
+  transition-delay: 0.25s;
+}
+
+.fdflow-file__seg:last-child {
+  border-right: 0;
+}
+
+.fdflow-file__k {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-file__v {
+  overflow: hidden;
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: rgba(244, 241, 232, 0.82);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 预处理选项 */
+
+.fdflow-options {
+  max-height: 0;
+  overflow: hidden;
+  padding: 0 16px;
+  border-color: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition:
+    max-height 0.55s var(--fd3d-ease),
+    opacity 0.4s ease,
+    padding 0.5s var(--fd3d-ease),
+    transform 0.5s var(--fd3d-ease),
+    border-color 0.3s ease;
+}
+
+.fdflow-options.is-open {
+  max-height: 230px;
+  padding: 14px 16px 16px;
+  border-color: var(--fd3d-line);
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* 进入预处理：选项收起也放慢到原来的 2 倍 */
+.fdflow-app.is-slicing .fdflow-options {
+  transition-duration: 1.1s, 0.8s, 1s, 1s, 0.6s;
+}
+
+.fdflow-options__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.fdflow-options__hint {
+  font-family: var(--fd3d-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--fd3d-faint);
+}
+
+.fdflow-options__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fdflow-option {
+  display: flex;
+  min-height: 128px;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px 13px 12px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 3px;
+  background: rgba(244, 241, 232, 0.02);
+  color: var(--fd3d-paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.25s var(--fd3d-ease);
+}
+
+.fdflow-option:hover {
+  border-color: rgba(244, 241, 232, 0.5);
+  background: rgba(244, 241, 232, 0.045);
+  transform: translateY(-2px);
+}
+
+.fdflow-option:focus-visible {
+  outline: 1px solid rgba(244, 241, 232, 0.8);
+  outline-offset: 2px;
+}
+
+.fdflow-option.is-selected {
+  border-color: rgba(244, 241, 232, 0.65);
+  background: rgba(244, 241, 232, 0.07);
+}
+
+.fdflow-option__idx {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--fd3d-faint);
+}
+
+.fdflow-option__title {
+  font-family: var(--fd3d-serif);
+  font-size: 17px;
+  letter-spacing: 0.01em;
+}
+
+.fdflow-option__desc {
+  font-size: 11px;
+  line-height: 1.55;
+  color: rgba(244, 241, 232, 0.42);
+}
+
+.fdflow-option__tag {
+  margin-top: auto;
+  font-family: var(--fd3d-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  color: var(--fd3d-faint);
+}
+
+/* 预处理进度 */
+
+.fdflow-progress {
+  padding: 16px 18px 15px;
+  animation: fdflow-rise 0.9s var(--fd3d-ease) both;
+}
+
+.fdflow-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fdflow-progress__pct {
+  font-family: var(--fd3d-mono);
+  font-size: 11px;
+  color: rgba(244, 241, 232, 0.82);
+}
+
+.fdflow-progress__title {
+  margin: 12px 0;
+  font-family: var(--fd3d-serif);
+  font-size: 20px;
+  letter-spacing: 0.01em;
+}
+
+.fdflow-progress__bar {
+  height: 2px;
+  overflow: hidden;
+  background: rgba(244, 241, 232, 0.12);
+}
+
+.fdflow-progress__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(244, 241, 232, 0.5), rgba(244, 241, 232, 0.96));
+  transition: width 0.1s linear;
+}
+
+.fdflow-progress__log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fdflow-progress__log li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--fd3d-faint);
+  font-family: var(--fd3d-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  transition: color 0.3s ease;
+}
+
+.fdflow-progress__dot {
+  width: 5px;
+  height: 5px;
+  border: 1px solid rgba(244, 241, 232, 0.32);
+  border-radius: 50%;
+}
+
+.fdflow-progress__log li.is-active {
+  color: rgba(244, 241, 232, 0.85);
+}
+
+.fdflow-progress__log li.is-active .fdflow-progress__dot {
+  border-color: var(--fd3d-paper);
+  background: var(--fd3d-paper);
+  box-shadow: 0 0 8px rgba(244, 241, 232, 0.35);
+}
+
+.fdflow-progress__log li.is-done {
+  color: var(--fd3d-muted);
+}
+
+.fdflow-progress__log li.is-done .fdflow-progress__dot {
+  background: rgba(244, 241, 232, 0.55);
+}
+
+.fdflow-progress__kpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fd3d-line);
+}
+
+.fdflow-progress__k {
+  display: block;
+  font-family: var(--fd3d-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-progress__v {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--fd3d-mono);
+  font-size: 14px;
+  color: rgba(244, 241, 232, 0.88);
+}
+
+/* ------------------------------------------------------------------ */
+/* 展示按钮 / 底部动作条                                                */
+/* ------------------------------------------------------------------ */
+
+.fdflow-show {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(10px);
+  transition: opacity 0.45s ease, transform 0.5s var(--fd3d-ease);
+}
+
+.fdflow-show.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.fdflow-show__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 26px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--fd3d-paper);
+  color: var(--fd3d-ink);
+  font-family: var(--fd3d-sans);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  transition: transform 0.25s var(--fd3d-ease), box-shadow 0.25s ease;
+}
+
+.fdflow-show__btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 46px rgba(0, 0, 0, 0.5);
+}
+
+.fdflow-show__btn:focus-visible {
+  outline: 1px solid rgba(244, 241, 232, 0.9);
+  outline-offset: 3px;
+}
+
+.fdflow-show__arrow {
+  font-family: var(--fd3d-mono);
+}
+
+.fdflow-show__hint {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-faint);
+}
+
+.fdflow-actions {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 24px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.fdflow-hint {
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--fd3d-faint);
+  text-align: center;
+}
+
+.fdflow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  background: rgba(12, 12, 10, 0.4);
+  color: var(--fd3d-muted);
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.fdflow-btn:hover:not(:disabled) {
+  border-color: rgba(244, 241, 232, 0.4);
+  color: var(--fd3d-paper);
+}
+
+.fdflow-btn--pri {
+  border-color: rgba(244, 241, 232, 0.4);
+  color: var(--fd3d-paper);
+}
+
+.fdflow-btn--pri:hover:not(:disabled) {
+  border-color: rgba(244, 241, 232, 0.7);
+  background: rgba(244, 241, 232, 0.1);
+}
+
+.fdflow-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.fdflow-btn:focus-visible {
+  outline: 1px solid rgba(244, 241, 232, 0.7);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ */
+/* 展示层：复用现有 3D 页；入场过渡                                    */
+/* ------------------------------------------------------------------ */
+
+.fdflow-showcase {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: none;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease 0.15s;
+}
+
+.fdflow-app.is-showcase .fdflow-showcase {
+  display: block;
+}
+
+.fdflow-showcase.is-visible {
+  opacity: 1;
+}
+
+
+
+.fdflow-showcase .fd3d-top,
+.fdflow-showcase .fd3d-line,
+.fdflow-showcase .fd3d-side,
+.fdflow-showcase .fd3d-dock {
+  transition: opacity 0.8s ease, transform 0.9s var(--fd3d-ease);
+}
+
+
+
+.fdflow-showcase.is-entering .fd3d-top,
+.fdflow-showcase.is-entering .fd3d-line {
+  opacity: 0;
+}
+
+.fdflow-showcase.is-entering .fd3d-side {
+  opacity: 0;
+  transform: translateX(-18px);
+}
+
+.fdflow-showcase.is-entering .fd3d-dock {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.fdflow-showcase.is-entered .fd3d-top {
+  transition-delay: 0.3s;
+}
+.fdflow-showcase.is-entered .fd3d-line {
+  transition-delay: 0.35s;
+}
+.fdflow-showcase.is-entered .fd3d-side {
+  transition-delay: 0.45s;
+}
+.fdflow-showcase.is-entered .fd3d-dock {
+  transition-delay: 0.6s;
+}
+
+/* 展示开始后隐藏流程 chrome 与 3D 预览 */
+.fdflow-app.is-showcase .fdflow-top,
+.fdflow-app.is-showcase .fdflow-steps,
+.fdflow-app.is-showcase .fdflow-left,
+.fdflow-app.is-showcase .fdflow-actions {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+}
+
+.fdflow-app.is-showcase .fdflow-show {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(10px);
+}
+
+.fdflow-app.is-done .fdflow-stage,
+.fdflow-app.is-done .fdflow-top,
+.fdflow-app.is-done .fdflow-steps,
+.fdflow-app.is-done .fdflow-left,
+.fdflow-app.is-done .fdflow-actions,
+.fdflow-app.is-done .fdflow-vignette {
+  display: none;
+}
+
+.fdflow-app.is-done .fdflow-showcase {
+  pointer-events: auto;
+}
+
+/* ------------------------------------------------------------------ */
+/* 动画 / 响应式                                                        */
+/* ------------------------------------------------------------------ */
+
+@keyframes fdflow-float {
+  0%,
+  100% {
+    transform: translateY(-5px);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fdflow-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 1180px) {
+  .fdflow-left {
+    width: 470px;
+  }
+
+  .fdflow-options__grid {
+    gap: 8px;
+  }
+
+  .fdflow-option {
+    min-height: 124px;
+    padding: 11px;
+  }
+
+  .fdflow-option__desc {
+    font-size: 10.5px;
+  }
+
+  .fdflow-camera {
+    left: 68%;
+  }
+}
+
+@media (max-width: 940px) {
+  .fdflow-top,
+  .fdflow-actions {
+    left: 20px;
+    right: 20px;
+  }
+
+  .fdflow-brand {
+    gap: 8px;
+  }
+
+  .fdflow-home {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    font-size: 0;
+    letter-spacing: 0;
+  }
+
+  .fdflow-home::before {
+    content: '←';
+    font-size: 14px;
+  }
+
+  .fdflow-brand span {
+    display: none;
+  }
+
+  .fdflow-logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  .fdflow-steps {
+    left: 20px;
+  }
+
+  .fdflow-left {
+    left: 20px;
+    top: 88px;
+    width: calc(100% - 40px);
+    transform: none;
+  }
+
+  .fdflow-app[data-phase='loaded'] .fdflow-left,
+  .fdflow-app[data-phase='preprocess'] .fdflow-left,
+  .fdflow-app[data-phase='ready'] .fdflow-left {
+    left: 20px;
+    transform: none;
+  }
+
+  .fdflow-camera {
+    top: 46%;
+  }
+
+  .fdflow-stage {
+    opacity: 0.35;
+  }
+
+  .fdflow-options__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fdflow-options.is-open {
+    max-height: 520px;
+  }
+
+  .fdflow-file {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fdflow-file__seg:nth-child(n + 3) {
+    display: none;
+  }
+
+  .fdflow-camera {
+    left: 76%;
+    top: 46%;
+  }
+
+  .fdflow-show {
+    bottom: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdflow-cube__float {
+    animation: none;
+  }
+
+  html.is-arriving .fdflow-upload,
+  html.is-arriving .fdflow-steps {
+    animation: none;
+  }
+
+  .fdflow-cube,
+  .fdflow-cube__body,
+  .fdflow-stack,
+  .fdflow-slice,
+  .fdflow-file,
+  .fdflow-options,
+  .fdflow-show,
+  .fdflow-showcase,
+  .fdflow-showcase .fd3d-camera,
+  .fdflow-showcase .fd3d-chain,
+  .fdflow-showcase .fd3d-top,
+  .fdflow-showcase .fd3d-line,
+  .fdflow-showcase .fd3d-side,
+  .fdflow-showcase .fd3d-dock {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 从开始页过来：上传框从一条线明显打开；放缩时长是原来的 2 倍 */
+@keyframes fdflow-upload-open {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.78);
+    clip-path: inset(49% 0 49% 0 round 3px);
+  }
+  10% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1.015);
+    clip-path: inset(0 0 0 0 round 3px);
+  }
+  75% {
+    transform: scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0 round 3px);
+  }
+}
+
+@keyframes fdflow-chrome-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html.is-arriving .fdflow-upload {
+  animation: fdflow-upload-open 2.48s var(--fd3d-ease) both;
+  transform-origin: 50% 50%;
+}
+
+html.is-arriving .fdflow-steps {
+  animation: fdflow-chrome-in 0.7s ease both;
+}
+
+/* ------------------------------------------------------------------ */
+/* 日期段选择（每 60 个交易日一片）                                    */
+/* ------------------------------------------------------------------ */
+
+.fdflow-group {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: none;
+  overflow: hidden;
+}
+
+.fdflow-group.is-visible {
+  display: block;
+}
+
+
+
+
+.fdflow-group .fd3d-slice,
+.fdflow-showcase .fd3d-slice {
+  will-change: auto;
+}
+
+
+
+.fdflow-group.is-leaving {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.fdflow-group__panel {
+  position: absolute;
+  left: 40px;
+  bottom: 110px;
+  z-index: 36;
+  width: 420px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(20, 20, 18, 0.74), rgba(9, 9, 8, 0.52));
+  -webkit-backdrop-filter: blur(16px) saturate(0.9);
+  backdrop-filter: blur(16px) saturate(0.9);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.5s ease, transform 0.55s var(--fd3d-ease);
+}
+
+.fdflow-group.is-entered .fdflow-group__panel {
+  opacity: 1;
+  transform: none;
+}
+
+.fdflow-group__kicker {
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-group__range {
+  margin-top: 10px;
+  font-family: var(--fd3d-serif);
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.fdflow-group__meta {
+  margin-top: 6px;
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--fd3d-muted);
+}
+
+.fdflow-group__panel .fdflow-show__btn {
+  margin-top: 16px;
+  padding: 11px 22px;
+}
+
+.fdflow-group__hint {
+  display: block;
+  margin-top: 10px;
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--fd3d-faint);
+}
+
+/* 日期段卡片：字体比日线片略小，给「起止日期」留空间 */
+.fd3d-slice--group .fd3d-slice__week {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.fd3d-slice--group .fd3d-slice__day {
+  font-size: 17px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.fd3d-slice--group .fd3d-slice__close {
+  display: none;
+}
+
+.fd3d-slice--group .fd3d-slice__change {
+  font-size: 11px;
+}
+
+/* 进入日期段选择 / 日线展示时隐藏流程面板 */
+.fdflow-app.is-group .fdflow-left,
+.fdflow-app.is-group .fdflow-actions,
+.fdflow-app.is-group .fdflow-show {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+.fdflow-app.is-group .fdflow-stage {
+  display: none;
+}
+
+.fdflow-app.is-group .fdflow-steps {
+  position: relative;
+}
+
+.fdflow-app.is-showcase .fdflow-group {
+  display: none;
+}
+
+/* 过渡期间关掉浮层的 backdrop-filter，避免和 3D 动画抢合成资源 */
+.fdflow-app.is-transitioning .fdflow-upload,
+.fdflow-app.is-transitioning .fdflow-file,
+.fdflow-app.is-transitioning .fdflow-options,
+.fdflow-app.is-transitioning .fdflow-progress,
+.fdflow-app.is-transitioning .fdflow-group__panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 日线展示开始后，流程 3D 舞台不再参与合成 */
+.fdflow-app.is-showcase .fdflow-stage {
+  display: none;
+}
+/* 场景入场改用整层 opacity/scale 过渡，避免相机 3D 动画期间重栅格化几十片切片 */
+.fdflow-group .fd3d-stage,
+.fdflow-showcase .fd3d-stage {
+  transform-origin: 52% 47%;
+  transition: opacity 0.5s ease, transform 0.6s var(--fd3d-ease);
+}
+
+.fdflow-group.is-entering .fd3d-stage {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.fdflow-showcase.is-entering .fd3d-stage {
+  opacity: 0;
+  transform: scale(0.98);
+}
+
+.fdflow-app.is-transitioning .fd3d-stage {
+  will-change: transform, opacity;
+}
+/* 读取进度条：位于文件栏下方，读完后再展开方框 / 长出立方体 */
+.fdflow-read {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 11px;
+  max-height: 22px;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.4s ease, max-height 0.4s ease;
+}
+
+.fdflow-read__line {
+  flex: 1 1 auto;
+  height: 1px;
+  overflow: hidden;
+  background: rgba(244, 241, 232, 0.14);
+}
+
+.fdflow-read__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(244, 241, 232, 0.45), rgba(244, 241, 232, 0.95));
+  transition: width 0.2s linear;
+}
+
+.fdflow-read__label {
+  flex: 0 0 auto;
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-faint);
+  white-space: nowrap;
+}
+
+.fdflow-read.is-done {
+  max-height: 0;
+  opacity: 0;
+}
+
+/* 文件栏与文件信息方框在读完时合成一个方框 */
+.fdflow-upload.is-morphed {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-color: transparent;
+}
+/* ------------------------------------------------------------------ */
+/* 返回按钮 / 日期段页左栏图表 / 更慢的入场                             */
+/* ------------------------------------------------------------------ */
+
+.fdflow-back {
+  position: absolute;
+  left: 36px;
+  top: 24px;
+  z-index: 65;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--fd3d-line);
+  border-radius: 2px;
+  background: rgba(12, 12, 10, 0.4);
+  color: var(--fd3d-muted);
+  font-family: var(--fd3d-mono);
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.fdflow-back:hover {
+  border-color: rgba(244, 241, 232, 0.45);
+  color: var(--fd3d-paper);
+}
+
+.fdflow-app.is-group .fdflow-back,
+.fdflow-app.is-showcase .fdflow-back {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 返回按钮出现时，两侧页头品牌右移，避免压住 */
+.fdflow-app.has-back .fdflow-brand,
+.fdflow-app.has-back .fd3d-brand {
+  margin-left: 40px;
+}
+
+#group-chart .fd3d-chart__area {
+  fill: url(#group-chart-fade);
+}
+
+.fdflow-group .fd3d-side,
+.fdflow-group .fd3d-dock {
+  transition: opacity 0.9s ease, transform 1.1s var(--fd3d-ease);
+}
+
+.fdflow-group.is-entering .fd3d-side,
+.fdflow-group.is-entering .fd3d-dock {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.fdflow-group.is-entered .fd3d-side {
+  transition-delay: 0.4s;
+}
+
+.fdflow-group.is-entered .fd3d-dock {
+  transition-delay: 0.6s;
+}
+
+.fdflow-group .fd3d-stage,
+.fdflow-showcase .fd3d-stage {
+  transition: opacity 0.9s ease, transform 1.1s var(--fd3d-ease);
+}
+
+.fdflow-group__cta {
+  position: absolute;
+  right: 40px;
+  bottom: 104px;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  opacity: 1;
+  transition: opacity 0.8s ease, transform 1s var(--fd3d-ease);
+}
+
+.fdflow-group.is-entering .fdflow-group__cta {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.fdflow-group.is-entered .fdflow-group__cta {
+  transition-delay: 0.8s;
+}
+
+.fdflow-group__hint {
+  display: block;
+  font-family: var(--fd3d-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--fd3d-faint);
+}
+
+/* 日线展示层的 HUD 放慢，与日期段页一致 */
+.fdflow-showcase .fd3d-top,
+.fdflow-showcase .fd3d-line,
+.fdflow-showcase .fd3d-side,
+.fdflow-showcase .fd3d-dock {
+  transition: opacity 1s ease, transform 1.15s var(--fd3d-ease);
+}
+
+.fdflow-showcase.is-entered .fd3d-top {
+  transition-delay: 0.5s;
+}
+
+.fdflow-showcase.is-entered .fd3d-line {
+  transition-delay: 0.6s;
+}
+
+.fdflow-showcase.is-entered .fd3d-side {
+  transition-delay: 0.7s;
+}
+
+.fdflow-showcase.is-entered .fd3d-dock {
+  transition-delay: 0.9s;
+}
+/* 日期段滑条与日线页滑条对齐：左侧让出播放按钮占用的宽度 */
+.fdflow-group .fd3d-track {
+  margin-left: 106px;
+}.fd-en {
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--fd3d-faint, rgba(244, 241, 232, 0.42));
+  font-family: var(--fd3d-mono, "JetBrains Mono", Consolas, monospace);
+  font-size: 0.82em;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+

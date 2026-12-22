@@ -1,0 +1,8 @@
+{
+  "code": "kCancelled",
+  "description": "the job was cancelled by the client",
+  "http": 499,
+  "number": 2002,
+  "reason": "requires a cancelled job",
+  "retryable": true
+}

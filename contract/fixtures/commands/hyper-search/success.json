@@ -1,0 +1,16 @@
+{
+  "args": {
+    "action": "catalog",
+    "workspace": "default"
+  },
+  "command": "hyper-search",
+  "expect": {
+    "has": [
+      "algorithms",
+      "metric",
+      "strategies"
+    ],
+    "ok": true,
+    "status": 200
+  }
+}

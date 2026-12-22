@@ -1,0 +1,10 @@
+{
+  "args": 5,
+  "command": "version",
+  "expect": {
+    "error": "kInvalidArgument",
+    "message": "args for command 'version' must be a JSON object",
+    "ok": false,
+    "status": 400
+  }
+}

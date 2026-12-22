@@ -1,0 +1,8 @@
+{
+  "code": "kNotImplemented",
+  "description": "the capability is not implemented on this host",
+  "http": 501,
+  "number": 2005,
+  "reason": "no route is unimplemented in this build",
+  "retryable": false
+}

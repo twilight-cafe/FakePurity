@@ -1,0 +1,12 @@
+{
+  "args": {
+    "strategy": "bogus",
+    "workspace": "default"
+  },
+  "command": "hyper-search",
+  "expect": {
+    "error": "kInvalidArgument",
+    "ok": false,
+    "status": 400
+  }
+}

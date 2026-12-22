@@ -1,0 +1,8 @@
+{
+  "code": "kPreprocessFailed",
+  "description": "preprocessing could not produce a dataset",
+  "http": 422,
+  "number": 2006,
+  "reason": "requires a dataset that fails a step",
+  "retryable": false
+}

@@ -1,0 +1,12 @@
+{
+  "args": {
+    "key": "nope"
+  },
+  "command": "config",
+  "expect": {
+    "error": "kNotFound",
+    "message": "unknown configuration key 'nope'",
+    "ok": false,
+    "status": 404
+  }
+}

@@ -1,0 +1,766 @@
+{
+  "aliases": {
+    "doctor": "diagnose"
+  },
+  "commands": [
+    {
+      "aliases": [],
+      "description": "Reports the server version. With short=true only the version string is returned.",
+      "examples": [
+        {
+          "args": {},
+          "note": "full identity"
+        }
+      ],
+      "name": "version",
+      "options": [
+        {
+          "default": false,
+          "description": "return only the version",
+          "name": "short",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": false,
+      "summary": "version and build identity",
+      "synopsis": "version [--short <boolean>]"
+    },
+    {
+      "aliases": [],
+      "description": "Lists every setting with its value and where it came from (default, file, environment, command line).",
+      "name": "config",
+      "options": [],
+      "positionals": [
+        {
+          "description": "only report this key",
+          "name": "key",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "scope_workspace": false,
+      "summary": "show the effective configuration",
+      "synopsis": "config [key]"
+    },
+    {
+      "aliases": [],
+      "description": "Writes key=value pairs to the file the configuration was read from, creating it when needed.",
+      "examples": [
+        {
+          "args": {
+            "set": [
+              "logging.level=debug"
+            ]
+          },
+          "note": "raise the log level"
+        }
+      ],
+      "name": "config-set",
+      "options": [
+        {
+          "description": "key=value, repeatable",
+          "name": "set",
+          "required": true,
+          "type": "string-list"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": false,
+      "summary": "write settings back to the configuration file",
+      "synopsis": "config-set --set <string-list>"
+    },
+    {
+      "aliases": [
+        "doctor"
+      ],
+      "description": "Runs the built-in checks (version, command context, data root, workspace directories, workspace service and the event channel) and reports the combined result.  The alias is `doctor`.",
+      "name": "diagnose",
+      "options": [],
+      "positionals": [],
+      "scope_workspace": false,
+      "summary": "self-check before a long run",
+      "synopsis": "diagnose"
+    },
+    {
+      "aliases": [],
+      "description": "One JSON object per workspace, stored at meta/settings.json.  The console keeps the preprocessing recipe, the search plan and the inference defaults there; FakeDream stores the document without interpreting it.  action=get returns {} when nothing has been saved yet, action=set replaces the whole document.",
+      "examples": [
+        {
+          "args": {
+            "action": "get",
+            "workspace": "demo"
+          },
+          "note": "read the saved settings"
+        }
+      ],
+      "name": "settings",
+      "options": [
+        {
+          "choices": [
+            "get",
+            "set"
+          ],
+          "default": "get",
+          "description": "read or replace the document",
+          "name": "action",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "the settings object (action=set)",
+          "name": "document",
+          "required": false,
+          "type": "json"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": true,
+      "summary": "read or replace this workspace's saved settings",
+      "synopsis": "settings [--action <string>] [--document <json>]"
+    },
+    {
+      "aliases": [],
+      "description": "Workspaces are independent: datasets, models and databases never cross unless you explicitly borrow models.",
+      "examples": [
+        {
+          "args": {
+            "action": "create",
+            "description": "first run",
+            "name": "demo"
+          },
+          "note": "create"
+        },
+        {
+          "args": {
+            "action": "copy",
+            "name": "demo",
+            "target": "demo-copy"
+          },
+          "note": "clone every artefact"
+        },
+        {
+          "args": {
+            "action": "list"
+          },
+          "note": "list every workspace"
+        }
+      ],
+      "name": "workspace",
+      "options": [
+        {
+          "description": "description used when creating or copying",
+          "name": "description",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "new workspace name for action=copy",
+          "name": "target",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "default": false,
+          "description": "adopt an existing workspace instead of failing",
+          "name": "if_exists",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "description": "touch updated_at before returning the context",
+          "name": "refresh",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "description": "remove content as well",
+          "name": "force",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "positionals": [
+        {
+          "description": "create/new, copy/duplicate/clone, list/ls, show/info, context, inventory/files, refresh, remove/rm/delete",
+          "name": "action",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "workspace name; empty means default",
+          "name": "name",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "scope_workspace": false,
+      "summary": "create, inspect, copy or remove a workspace",
+      "synopsis": "workspace [action] [name] [--description <string>] [--target <string>] [--if_exists <boolean>] [--refresh <boolean>] [--force <boolean>]"
+    },
+    {
+      "aliases": [],
+      "description": "One stage. The chain starts from the uploaded file every time and ends in a split flow that writes train and verify (and test when enabled). Every other flow is a built-in Python/pandas flow or a user Python script running in the sandbox; the sliding-window flow must run before the split.",
+      "examples": [
+        {
+          "args": {
+            "label": "next_day_up",
+            "source": "prices.csv",
+            "steps": [
+              {
+                "params": {
+                  "n": 3,
+                  "tag": "next_day_up"
+                },
+                "type": "window"
+              },
+              {
+                "params": {
+                  "split": {
+                    "by": "random",
+                    "train": 0.8,
+                    "verify": 0.2
+                  }
+                },
+                "type": "split"
+              }
+            ],
+            "workspace": "demo"
+          },
+          "note": "three-row window, then train/verify split"
+        },
+        {
+          "args": {
+            "action": "catalog",
+            "workspace": "demo"
+          },
+          "note": "categorised flow catalogue"
+        }
+      ],
+      "name": "preprocess",
+      "options": [
+        {
+          "choices": [
+            "run",
+            "plan",
+            "catalog"
+          ],
+          "default": "run",
+          "description": "what to do",
+          "name": "action",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "dataset in data/ to preprocess from scratch",
+          "name": "source",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "table to read when the dataset is SQLite",
+          "name": "source_table",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "required columns, declared kinds and whether extra columns are allowed",
+          "name": "schema",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "choices": [
+            "error",
+            "unknown",
+            "ignore",
+            "other"
+          ],
+          "default": "error",
+          "description": "what an unseen category or a non-numeric value does during encoding",
+          "name": "on_unknown",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "default": -1,
+          "description": "code used when on_unknown=unknown or on_unknown=ignore",
+          "name": "unknown_value",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "description": "non-empty flow chain; it must contain exactly one split flow and the window flow must run before it",
+          "name": "steps",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "description": "label column",
+          "name": "label",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "columns kept for display, never features",
+          "name": "ids",
+          "required": false,
+          "type": "string-list"
+        },
+        {
+          "description": "columns dropped from modelling",
+          "name": "ignored",
+          "required": false,
+          "type": "string-list"
+        },
+        {
+          "default": 0,
+          "description": "pipeline seed",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "name": "seed",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "description": "read at most this many rows (0 = all)",
+          "minimum": 0,
+          "name": "max_rows",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "description": "single character delimiter",
+          "name": "delimiter",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "text that means NULL",
+          "name": "null_token",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": [
+            "numeric",
+            "category",
+            "boolean",
+            "datetime",
+            "text"
+          ],
+          "description": "force the kind of every column",
+          "name": "kind",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": true,
+      "summary": "run the preprocessing flow chain on an uploaded dataset",
+      "synopsis": "preprocess [--action <string>] [--source <string>] [--source_table <string>] [--schema <json>] [--on_unknown <string>] [--unknown_value <integer>] [--steps <json>] [--label <string>] [--ids <string-list>] [--ignored <string-list>] [--seed <integer>] [--max_rows <integer>] [--delimiter <string>] [--null_token <string>] [--kind <string>]"
+    },
+    {
+      "aliases": [],
+      "description": "Trains every requested algorithm and reports metrics for all three splits. Model files are named by content hash, so retraining the same data with the same parameters and seed is a no-op.",
+      "examples": [
+        {
+          "args": {
+            "algorithm": "logistic_regression",
+            "library": "sklearn",
+            "workspace": "demo"
+          },
+          "note": "single model"
+        }
+      ],
+      "name": "train",
+      "options": [
+        {
+          "choices": [
+            "run",
+            "catalog"
+          ],
+          "default": "run",
+          "description": "run or show the catalogue",
+          "name": "action",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "sklearn, lightgbm, xgboost or torch",
+          "name": "library",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "algorithm name, e.g. logistic_regression",
+          "name": "algorithm",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "default": {},
+          "description": "algorithm parameters",
+          "name": "params",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "description": "batch form: [{library, algorithm, params}]",
+          "name": "algorithms",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "default": 0,
+          "description": "random seed",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "name": "seed",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "description": "0 = configured default",
+          "maximum": 256,
+          "minimum": 0,
+          "name": "threads",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            "auto",
+            "cpu",
+            "cuda"
+          ],
+          "default": "auto",
+          "description": "torch device",
+          "name": "device",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": true,
+      "summary": "train one or more classification models on the hand-off",
+      "synopsis": "train [--action <string>] [--library <string>] [--algorithm <string>] [--params <json>] [--algorithms <json>] [--seed <integer>] [--threads <integer>] [--device <string>]"
+    },
+    {
+      "aliases": [],
+      "description": "Strategies: random, grid, bayesian (Tree-structured Parzen Estimator), annealing, annealing-multi, perpetual-csa (Perpetual Coupled Simulated Annealing) and quantum-annealing (a transverse-field tunnelling proposal that fades into plain annealing). Only the winner is kept, marked as the best model of its algorithm.",
+      "examples": [
+        {
+          "args": {
+            "algorithm": "gbdt",
+            "library": "lightgbm",
+            "strategy": "perpetual-csa",
+            "trials": 12,
+            "workspace": "demo"
+          },
+          "note": "parameter-free coupled annealing"
+        },
+        {
+          "args": {
+            "algorithm": "gbdt",
+            "library": "lightgbm",
+            "options": {
+              "gamma": 0.6,
+              "gamma_min": 1e-06,
+              "tunneling": 0.85
+            },
+            "strategy": "quantum-annealing",
+            "trials": 12,
+            "workspace": "demo"
+          },
+          "note": "tunnelling proposals that fade into plain annealing"
+        }
+      ],
+      "name": "hyper-search",
+      "options": [
+        {
+          "choices": [
+            "run",
+            "catalog"
+          ],
+          "default": "run",
+          "description": "run or show strategies and space",
+          "name": "action",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "sklearn, lightgbm, xgboost or torch",
+          "name": "library",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "algorithm name",
+          "name": "algorithm",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": [
+            "random",
+            "grid",
+            "bayesian",
+            "annealing",
+            "annealing-multi",
+            "perpetual-csa",
+            "quantum-annealing"
+          ],
+          "default": "random",
+          "description": "search strategy",
+          "name": "strategy",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "per-parameter overrides: {min,max,step,log,choices}",
+          "name": "space",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "default": 20,
+          "description": "model fits",
+          "maximum": 10000,
+          "minimum": 1,
+          "name": "trials",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "default": "balanced_accuracy",
+          "description": "validation metric to maximise",
+          "name": "metric",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "verify weights for target_weighted_* metrics: alpha, max_weight, classifier, C, max_iter",
+          "name": "target_weighting",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "description": "strategy options: t0, tmin, cooling, chains, reheat, coupling, radius_min, radius_max, gamma, gamma_min, tunneling",
+          "name": "options",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "default": 0,
+          "description": "stop after this long (0 = no limit)",
+          "minimum": 0,
+          "name": "time_limit_seconds",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "description": "random seed",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "name": "seed",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "default": 0,
+          "description": "0 = configured default",
+          "maximum": 256,
+          "minimum": 0,
+          "name": "threads",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "choices": [
+            "auto",
+            "cpu",
+            "cuda"
+          ],
+          "default": "auto",
+          "description": "torch device",
+          "name": "device",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": true,
+      "summary": "search hyper-parameters, scored on the validation split",
+      "synopsis": "hyper-search [--action <string>] [--library <string>] [--algorithm <string>] [--strategy <string>] [--space <json>] [--trials <integer>] [--metric <string>] [--target_weighting <json>] [--options <json>] [--time_limit_seconds <integer>] [--seed <integer>] [--threads <integer>] [--device <string>]"
+    },
+    {
+      "aliases": [],
+      "description": "Commit by hash, by metric filter, the best model of each algorithm, or everything; mode=uncommit withdraws previously committed hashes.",
+      "examples": [
+        {
+          "args": {
+            "filter_expression": "test.accuracy >= 0.5",
+            "mode": "filter",
+            "workspace": "demo"
+          },
+          "note": "commit good models"
+        },
+        {
+          "args": {
+            "mode": "uncommit",
+            "model_hashes": [
+              "abc"
+            ],
+            "workspace": "demo"
+          },
+          "note": "withdraw committed models"
+        }
+      ],
+      "name": "commit",
+      "options": [
+        {
+          "choices": [
+            "hashes",
+            "best",
+            "all",
+            "filter",
+            "uncommit"
+          ],
+          "default": "hashes",
+          "description": "selection mode",
+          "name": "mode",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "models to commit (hashes) or withdraw (uncommit)",
+          "name": "model_hashes",
+          "required": false,
+          "type": "string-list"
+        },
+        {
+          "description": "e.g. test.accuracy > 0.8",
+          "name": "filter_expression",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": true,
+      "summary": "commit or withdraw models used for inference",
+      "synopsis": "commit [--mode <string>] [--model_hashes <string-list>] [--filter_expression <string>]"
+    },
+    {
+      "aliases": [],
+      "description": "Write the input's columns plus model_prediction. Choose input_file or table, name the models, and pick how their answers are merged. retrain_every_days > 0 retrains the selected models while scoring a labeled test split.",
+      "examples": [
+        {
+          "args": {
+            "table": "test",
+            "voting_strategy": "majority",
+            "workspace": "demo"
+          },
+          "note": "test split"
+        },
+        {
+          "args": {
+            "retrain_every_days": 30,
+            "retrain_include_train": true,
+            "retrain_include_verify": true,
+            "table": "test",
+            "voting_strategy": "weighted_average",
+            "workspace": "demo"
+          },
+          "note": "monthly retraining while scoring the test split"
+        }
+      ],
+      "name": "infer",
+      "options": [
+        {
+          "description": "absolute path inside data/ or infer/data",
+          "name": "input_file",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "choices": [
+            "train",
+            "verify",
+            "test"
+          ],
+          "description": "score a hand-off split",
+          "name": "table",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "models to use; default: every committed model",
+          "name": "model_hashes",
+          "required": false,
+          "type": "string-list"
+        },
+        {
+          "choices": [
+            "single",
+            "majority",
+            "weighted_average"
+          ],
+          "default": "single",
+          "description": "how to merge answers",
+          "name": "voting_strategy",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "description": "per-model weights, list or {hash: weight}",
+          "name": "weights",
+          "required": false,
+          "type": "json"
+        },
+        {
+          "default": true,
+          "description": "use real past labels instead of predictions",
+          "name": "teacher_forcing",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "default": 0,
+          "description": "retrain the selected models every N calendar days while scoring; 0 disables",
+          "maximum": 3650,
+          "minimum": 0,
+          "name": "retrain_every_days",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "default": true,
+          "description": "include the train split in every inference retrain",
+          "name": "retrain_include_train",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "default": true,
+          "description": "include the verify split in every inference retrain",
+          "name": "retrain_include_verify",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "positionals": [],
+      "scope_workspace": true,
+      "summary": "score a split or an uploaded file",
+      "synopsis": "infer [--input_file <string>] [--table <string>] [--model_hashes <string-list>] [--voting_strategy <string>] [--weights <json>] [--teacher_forcing <boolean>] [--retrain_every_days <integer>] [--retrain_include_train <boolean>] [--retrain_include_verify <boolean>]"
+    }
+  ],
+  "schema_version": "1",
+  "version": "2.1.0"
+}

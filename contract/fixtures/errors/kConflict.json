@@ -1,0 +1,18 @@
+{
+  "code": "kConflict",
+  "description": "the request conflicts with the current state",
+  "http": 409,
+  "number": 1002,
+  "request": {
+    "body": {
+      "args": {
+        "action": "create",
+        "name": "default"
+      },
+      "name": "workspace"
+    },
+    "method": "POST",
+    "path": "/v1/command"
+  },
+  "retryable": false
+}

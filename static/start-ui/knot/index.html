@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FakeDream · KNOT 开始页</title>
+    <meta name="description" content="FakeDream KNOT 3D 标志开始页：线稿 → 双框 → 纸色 → 标题 → 两张模式卡片。" />
+    <link rel="stylesheet" href="./knot.css" />
+    <link rel="stylesheet" href="../../page-transition.css" />
+  </head>
+  <body class="knot-body">
+    <main class="knot-app" id="knot-app" data-intro="playing">
+      <div class="knot-bg" aria-hidden="true"></div>
+      <canvas class="knot-bg-canvas" id="knot-bg-canvas" aria-hidden="true"></canvas>
+      <canvas class="knot-canvas" id="knot-canvas" aria-hidden="true"></canvas>
+
+      <h1 class="knot-word" id="knot-word">Fakedream</h1>
+
+      <div class="knot-modes" id="knot-modes">
+        <a class="mode-card" href="../../beginner/index.html" data-mode="beginner">
+          <span class="mode-card__idx">01</span>
+          <span class="mode-card__title">入门模式</span>
+          <span class="mode-card__line">一份 CSV，三步到报告。</span>
+          <span class="mode-card__meta">上传 · 切分 · 训练</span>
+        </a>
+        <a class="mode-card" href="../../advanced/index.html" data-mode="advanced">
+          <span class="mode-card__idx">02</span>
+          <span class="mode-card__title">高级模式</span>
+          <span class="mode-card__line">工作区到推理的完整流水线。</span>
+          <span class="mode-card__meta">工作区 · 预处理 · 训练 · 评估 · 推理</span>
+        </a>
+      </div>
+
+      <button class="knot-skip" id="knot-skip" type="button">跳过开场</button>
+      <div class="knot-grain" aria-hidden="true"></div>
+    </main>
+
+    <script src="./knot.js"></script>
+    <script src="../../guide/guide-link.js"></script>
+  </body>
+</html>

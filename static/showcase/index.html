@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FakeDream · 成果展示</title>
+    <meta name="description" content="FakeDream 成果展示：历史行情、模型对比和按日回看。" />
+    <link rel="stylesheet" href="./showcase.css?v=20261025e" />
+    <link rel="stylesheet" href="../page-transition.css?v=20261025e" />
+  </head>
+  <body class="sc-body">
+    <img class="sc-bg" src="../showcase-3d/assets/candle-bg.png" alt="" aria-hidden="true" />
+    <div class="sc-vignette" aria-hidden="true"></div>
+
+    <header class="sc-top">
+      <div class="sc-brand">
+        <img src="../showcase-3d/assets/knot-mark.png" alt="" aria-hidden="true" />
+        <b>Fakedream</b>
+        <span>成果展示 · RESULT SHOWCASE</span>
+      </div>
+      <div class="sc-top__right">
+        <span class="sc-mode" id="sc-mode">高级模式 · ADVANCED</span>
+        <span class="sc-badge">本地后端 · 已连接</span>
+        <a class="sc-back" id="sc-back" href="../advanced/index.html?step=report">← 返回报告</a>
+      </div>
+    </header>
+
+    <main class="sc-shell">
+      <div class="sc-head">
+        <div>
+          <div class="sc-kicker" id="sc-kicker">9 STEP COMPLETE · RESULT SHOWCASE</div>
+          <h1>成果展示 <em>Result</em></h1>
+          <p>历史行情、模型对比与按日回看都来自当前工作区的后端快照。两种模式最终在这里收束。</p>
+        </div>
+        <div class="sc-stamp">
+          <b id="sc-range">—</b>
+          交易日 · <span id="sc-sessions">0</span> 行<br />
+          <span id="sc-model">—</span>
+        </div>
+      </div>
+
+      <nav class="sc-tabs" role="tablist" aria-label="成果展示分页">
+        <button class="sc-tab is-active" type="button" role="tab" data-page="history" aria-selected="true">
+          <span class="sc-tab__num">01</span><span>历史行情<small>HISTORY</small></span>
+        </button>
+        <button class="sc-tab" type="button" role="tab" data-page="compare" aria-selected="false">
+          <span class="sc-tab__num">02</span><span>模型对比<small>COMPARE</small></span>
+        </button>
+        <button class="sc-tab" type="button" role="tab" data-page="replay" aria-selected="false">
+          <span class="sc-tab__num">03</span><span>按日回看<small>REPLAY</small></span>
+        </button>
+      </nav>
+
+      <div class="sc-pager">
+        <button class="sc-btn" id="sc-prev" type="button">← 上一页</button>
+        <span id="sc-page-num">01 / 03</span>
+        <button class="sc-btn" id="sc-next" type="button">下一页 →</button>
+      </div>
+
+      <!-- 01 · 历史行情 -->
+      <section class="sc-page is-active" data-page="history" role="tabpanel">
+        <div class="sc-panel">
+          <div class="sc-panel__head">
+            <h2 class="sc-panel__title">历史行情 <span class="sc-panel__en">HISTORICAL MARKET</span></h2>
+            <span class="sc-panel__meta">CLOSE · RETURNS · TRAIN / VERIFY / TEST</span>
+          </div>
+          <div class="sc-chart-wrap">
+            <svg id="sc-chart" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-label="沪深300 历史收盘曲线"></svg>
+          </div>
+          <div class="sc-chart-legend">
+            <span><i style="border-color: rgba(180,160,120,.5); background: rgba(180,160,120,.12)"></i>训练 TRAIN <b id="sc-legend-train">—</b></span>
+            <span><i style="border-color: rgba(190,196,188,.25); background: rgba(190,196,188,.08)"></i>验证 VERIFY <b id="sc-legend-verify">—</b></span>
+            <span><i style="border-color: rgba(210,185,141,.45); background: rgba(210,185,141,.1)"></i>测试 TEST <b id="sc-legend-test">—</b></span>
+          </div>
+          <div class="sc-kpis">
+            <div class="sc-kpi"><b id="sc-history-range">—</b><span>日期区间</span></div>
+            <div class="sc-kpi"><b id="sc-history-count">—</b><span>交易日</span></div>
+            <div class="sc-kpi"><b id="sc-history-last">—</b><span>最新收盘</span></div>
+            <div class="sc-kpi"><b id="sc-history-split">—</b><span>切分</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 · 模型对比 -->
+      <section class="sc-page" data-page="compare" role="tabpanel">
+        <div class="sc-panel">
+          <div class="sc-panel__head">
+            <h2 class="sc-panel__title">模型对比 <span class="sc-panel__en">MODEL COMPARISON</span></h2>
+            <span class="sc-panel__meta">BASELINES vs VOTING ENSEMBLE</span>
+          </div>
+          <div class="sc-compare-layout">
+            <div class="sc-confusion-card">
+              <div class="sc-confusion-card__head">
+                <div>
+                  <div class="sc-kicker" id="sc-confusion-kind">TOTAL MODEL</div>
+                  <h3 id="sc-confusion-title">投票总模型</h3>
+                </div>
+                <div class="sc-confusion-card__acc"><b id="sc-confusion-acc">—</b><span>总正确率</span></div>
+              </div>
+              <div class="sc-adv-confusion" id="sc-confusion-bars" aria-hidden="true"></div>
+              <div class="sc-confusion-foot">
+                <span id="sc-confusion-balanced">平衡准确率 —</span>
+                <span id="sc-confusion-count">—</span>
+              </div>
+            </div>
+            <aside class="sc-compare-side">
+              <div class="sc-compare-side__head">选择对比对象 <span class="en">SELECT</span></div>
+              <div id="sc-compare-list"></div>
+              <div class="sc-outcome" id="sc-compare-note">两条基线 vs 投票后的总模型；右侧选择，左侧查看混淆矩阵。</div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 · 按日回看 -->
+      <section class="sc-page" data-page="replay" role="tabpanel">
+        <div class="sc-panel">
+          <div class="sc-panel__head">
+            <h2 class="sc-panel__title">按日回看 <span class="sc-panel__en">SINGLE-DAY REPLAY</span></h2>
+            <span class="sc-panel__meta">当日已知 · 预测 · 事后验证</span>
+          </div>
+          <div class="sc-replay-controls">
+            <button class="sc-btn" id="sc-replay-prev" type="button">← 上一日</button>
+            <select id="sc-replay-select" aria-label="选择交易日"></select>
+            <button class="sc-btn" id="sc-replay-next" type="button">下一日 →</button>
+            <span class="sc-panel__meta" id="sc-replay-count">—</span>
+          </div>
+          <div class="sc-replay-main">
+            <div class="sc-day">
+              <div class="sc-day__date" id="sc-replay-date">—</div>
+              <div class="sc-day__meta" id="sc-replay-meta">—</div>
+              <ul class="sc-day-list" id="sc-replay-known"></ul>
+              <div class="sc-outcome" id="sc-replay-outcome">—</div>
+            </div>
+            <div class="sc-day">
+              <div class="sc-kpis" style="margin-top:0">
+                <div class="sc-kpi"><b id="sc-replay-close">—</b><span>当日已知 · 收盘</span></div>
+                <div class="sc-kpi"><b id="sc-replay-return">—</b><span>当日已知 · 收益率</span></div>
+                <div class="sc-kpi"><b id="sc-replay-pred">—</b><span>预测方向</span></div>
+                <div class="sc-kpi"><b id="sc-replay-actual">—</b><span>事后验证</span></div>
+              </div>
+              <div class="sc-outcome" id="sc-replay-note">预测与标签来自当前工作区的后端结果，不构成投资建议。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="sc-footer">
+      <span id="sc-footer-steps">FakeDream · 课程成果展示 · 9 STEP COMPLETE</span>
+      <span><a href="../guide/index.html">操作指南 GUIDE</a> · <a href="../start-ui/knot/index.html?intro=0">回到开始页</a></span>
+    </footer>
+
+    <script src="../fd-api.js?v=20261030h"></script>
+    <script src="./showcase.js?v=20261030h"></script>
+  </body>
+</html>

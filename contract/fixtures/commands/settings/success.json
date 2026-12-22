@@ -1,0 +1,45 @@
+{
+  "args": {
+    "action": "set",
+    "document": {
+      "infer": {
+        "teacher_forcing": true,
+        "voting_strategy": "majority"
+      },
+      "preprocess": {
+        "label": "next_day_up",
+        "source": "prices.csv"
+      },
+      "search": {
+        "algorithms": [
+          "gbdt",
+          "knn"
+        ],
+        "enabled": true,
+        "trials": 12,
+        "windows": [
+          2,
+          4
+        ]
+      }
+    },
+    "workspace": "settings-demo"
+  },
+  "command": "settings",
+  "expect": {
+    "contains": {
+      "exists": true
+    },
+    "has": [
+      "path",
+      "settings",
+      "text"
+    ],
+    "non_empty": [
+      "keys"
+    ],
+    "ok": true,
+    "status": 200
+  },
+  "workspace": "settings-demo"
+}

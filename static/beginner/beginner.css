@@ -1,0 +1,243 @@
+.bgn-panel {
+  width: min(980px, 100%);
+}
+
+.bgn-grid {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  align-items: center;
+  gap: 34px;
+}
+
+.bgn-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 420px;
+  border-right: 1px solid var(--fd3d-line);
+  padding-right: 30px;
+}
+
+.bgn-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 260px;
+  perspective: 900px;
+}
+
+.bgn-frame {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  transform-style: preserve-3d;
+  transform: rotateX(-16deg) rotateY(var(--bgn-rot, 0deg));
+  transition: transform 0.9s var(--fd3d-ease);
+}
+
+.bgn-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid rgba(244, 241, 232, 0.24);
+  background: rgba(244, 241, 232, 0.035);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.bgn-face.is-front {
+  transform: translateZ(75px);
+  border-color: rgba(244, 241, 232, 0.42);
+  background: rgba(244, 241, 232, 0.08);
+}
+
+.bgn-face.is-right {
+  transform: rotateY(90deg) translateZ(75px);
+}
+
+.bgn-face.is-back {
+  transform: rotateY(180deg) translateZ(75px);
+}
+
+.bgn-face.is-left {
+  transform: rotateY(-90deg) translateZ(75px);
+}
+
+.bgn-face__k {
+  font-family: var(--fd3d-mono);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  color: var(--fd3d-faint);
+}
+
+.bgn-face b {
+  font-family: var(--fd3d-serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.bgn-face small {
+  font-family: var(--fd3d-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: var(--fd3d-muted);
+}
+
+.bgn-split {
+  display: flex;
+  width: 260px;
+  height: 26px;
+  margin-top: 18px;
+  gap: 2px;
+  transform: rotateX(18deg);
+  transform-origin: center bottom;
+}
+
+.bgn-split span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--w);
+  border: 1px solid rgba(244, 241, 232, 0.2);
+  background: rgba(244, 241, 232, 0.04);
+  font-family: var(--fd3d-mono);
+  font-size: 7px;
+  letter-spacing: 0.02em;
+  color: var(--fd3d-faint);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.bgn-content {
+  min-height: 360px;
+}
+
+.bgn-step .adv-title {
+  font-size: 38px;
+}
+
+.bgn-step .adv-row {
+  margin-top: 12px;
+}
+
+.bgn-step .adv-button.is-selected {
+  border-color: rgba(244, 241, 232, 0.55);
+  background: rgba(244, 241, 232, 0.09);
+}
+
+.bgn-split-copy {
+  display: flex;
+  gap: 18px;
+  margin: 16px 0 20px;
+  font-family: var(--fd3d-mono);
+  font-size: 10px;
+  color: var(--fd3d-muted);
+}
+
+.bgn-split-copy span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bgn-split-copy span::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(244, 241, 232, 0.5);
+}
+
+.bgn-result {
+  margin-top: 18px;
+}
+
+.bgn-steps {
+  position: fixed;
+  left: 40px;
+  right: 40px;
+  bottom: 26px;
+  z-index: 20;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.bgn-steps span {
+  flex: 1 1 0;
+  height: 1px;
+  background: rgba(244, 241, 232, 0.14);
+}
+
+.bgn-steps span.is-current {
+  background: var(--fd3d-paper);
+}
+
+@media (max-width: 820px) {
+  .bgn-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .bgn-visual {
+    min-height: 230px;
+    border-right: 0;
+    border-bottom: 1px solid var(--fd3d-line);
+    padding: 0 0 18px;
+  }
+
+  .bgn-stage {
+    height: 200px;
+  }
+
+  .bgn-frame {
+    width: 120px;
+    height: 120px;
+  }
+
+  .bgn-face.is-front {
+    transform: translateZ(60px);
+  }
+
+  .bgn-face.is-right {
+    transform: rotateY(90deg) translateZ(60px);
+  }
+
+  .bgn-face.is-back {
+    transform: rotateY(180deg) translateZ(60px);
+  }
+
+  .bgn-face.is-left {
+    transform: rotateY(-90deg) translateZ(60px);
+  }
+
+  .bgn-content {
+    min-height: 0;
+  }
+
+  .bgn-step .adv-title {
+    font-size: 32px;
+  }
+
+  .bgn-split {
+    width: 220px;
+  }
+
+  .bgn-steps {
+    left: 20px;
+    right: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgn-frame {
+    transition-duration: 0.01ms !important;
+  }
+}

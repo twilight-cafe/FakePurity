@@ -1,0 +1,187 @@
+---
+title: 推理与投票
+description: 打分切分或上传文件、重放预处理、真实/自回归历史、多模型投票与结果文件。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+`infer` 用**已提交**的模型给数据打分。数据可以来自交接库的某个切分，也可以是一份新上传的文件；
+结果 CSV 是「输入全部列 + 末尾 `model_prediction`」。
+
+## 1. 两种输入
+
+| 参数 | 含义 |
+| --- | --- |
+| `table` | `train` / `verify` / `test` 之一，直接给交接库的切分打分 |
+| `input_file` | **绝对路径**，必须位于本工作区的 `data/` 或 `infer/data/` 内 |
+
+两者**二选一**，都给或都不给都是 400。
+
+### 用切分推理
+
+```json
+{"command": "infer", "args": {"workspace": "demo", "table": "test"}}
+```
+
+切分已经是窗口化的表，会先导出成 `infer/data/<hash>.csv`，再走与上传文件完全相同的
+读取 → 编码 → 预测 → 写结果路径，因此两种输入的产物结构一致。
+
+### 用上传文件推理
+
+```bash
+# 上传到推理目录（按内容哈希命名，同字节只存一份）
+curl -s -X POST "$BASE/v1/workspaces/demo/files?target=infer/data&name=april.csv" \
+     -H 'Content-Type: application/octet-stream' --data-binary @april.csv
+
+# 用返回的 path 调 infer
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' -d '{
+  "command":"infer",
+  "args":{"workspace":"demo","input_file":"D:/…/infer/data/<hash>.csv"}}'
+```
+
+上传响应里的 `data.path` 就是可以直接传给 `input_file` 的绝对路径。文件也可以直接拷进
+`data/`，同样可读——但必须在本工作区内。
+
+## 2. 预处理会被重放
+
+新文件不是「原样喂给模型」，而是按**该模型自己的预处理方案**重放：
+
+1. 训练时把当时的流程链、列映射、种子和 schema 写进模型文件，推理时读取这份方案，
+   而不是工作区当前交接库的方案；之后重新预处理工作区不会改变旧模型的读取方式；
+2. 按方案重放整条流程链（使用**训练切分**的状态：均值、编码表、分箱边界……），并跳过切分流程；
+3. 内置 `window` 流程会在输入上重新展开成 `<name>_i` 特征；
+4. 按模型的列映射编码成数值矩阵，再预测。
+
+多个模型共用同一方案时只重放一次。`table` 输入是工作区**当前**方案产出的切分；如果模型
+训练时使用的是另一套方案，会返回 400，请上传原始数据或按当前方案重新训练。
+
+<Aside type="note" title="列名要对得上">
+  重放后缺少模型需要的特征列时，会返回 400 并列出缺了哪些列；多出来的列会保留在结果里，
+  不参与模型。
+</Aside>
+
+## 3. 窗口与标签历史
+
+新的内置 `window` 流程把每 n 行展开成 `<name>_0 … <name>_{n-1}`，标签列保持原名，
+模型直接对这些窗口特征打分，不需要额外的热身。
+
+`teacher_forcing` 只对仍带 `<label>_w…` 历史特征的旧模型生效：`true`（默认）用输入里的真实
+标签，`false` 逐行预测并把模型自己的答案当作后续历史；输入没有标签列时自动退化为自回归。
+
+## 4. 滚动重训（推到一半重训）
+
+给 `infer` 加三个参数，就可以一边打分一边按日期重训：
+
+| 参数 | 默认 | 含义 |
+| --- | --- | --- |
+| `retrain_every_days` | 0 | 0 关闭；1–3650 表示每 N 个自然日一个块 |
+| `retrain_include_train` | true | 每个块是否纳入训练集历史 |
+| `retrain_include_verify` | true | 每个块是否纳入验证集历史 |
+
+```json
+{"command":"infer","args":{"workspace":"demo","table":"test",
+                           "retrain_every_days":30,
+                           "retrain_include_train":true,
+                           "retrain_include_verify":true}}
+```
+
+- 只接受带标签的 `table=test`；`input_file`、其他切分或两个复选框都不选都会 400。
+- 有日期列时，必须是 `date`（不区分大小写）或唯一的 `datetime` 列；经过滑动窗口后会变成
+  `date_0 … date_{n-1}`，取最后一个位置（窗口的当前行）；无法解析的日期直接拒绝。
+  没有日期列时按 test 行顺序每 N 行一块，此时 `retrain.date_column` 为空字符串。
+- 每个块用所选 train/verify 历史加上该块之前的 test 行重新拟合每个模型，沿用模型文件里的
+  算法与参数，只预测当前块；当前块不参与自己的训练。
+- 没有历史或缺少某个类别的块回退到已提交模型；保存的模型文件不会被改写。
+- 各模型的重训预测仍按 `voting_strategy` 合并成一份结果 CSV，响应多出
+  `retrain`：`every_days` / `include_train` / `include_verify` / `date_column` / `blocks`。
+
+`torch` 模型与 sklearn `previous` 模型不支持滚动重训。
+
+推理会把加载模型、输入、每个模型、每个重训块和最终投票写进任务日志与事件流，
+控制台下方的实时日志会同步显示。
+
+## 5. 模型与投票
+
+默认使用本工作区**全部已提交模型**；也可以用 `model_hashes` 指定一个或多个，但指定的模型
+必须已提交——未提交的哈希即使显式列出也会返回 400。未提交模型可以在评估页删除。
+
+| `voting_strategy` | 规则 |
+| --- | --- |
+| `single` | 只用第一个模型的预测（默认） |
+| `majority` | 逐行按标签名计票，平票时按 `model_hashes` 顺序取先出现的 |
+| `weighted_average` | 逐行按权重累加各标签的票数 |
+
+权重有两种写法，必须覆盖请求里的每一个模型：
+
+```json
+{"weights": [3, 1]}
+{"weights": {"<hash-a>": 3, "<hash-b>": 1}}
+```
+
+不传 `weights` 时，每个模型的权重取它在测试集（没有则验证集）上的准确率；权重必须是非负数，
+布尔、字符串、缺项、长度不匹配都会 400。
+
+投票按**标签名**而不是类别编号，所以两个模型即使类别顺序不同也能正确合并。
+但训练方案不同的模型不能参与多数/加权投票（可用 `single`）；重放后行数不一致也会 400，
+需分开推理，避免预测行错位。
+
+## 6. 结果
+
+```json
+{"stage": "scored",
+ "result_hash": "9f8e…", "input_hash": "5a5a…", "input_name": "april.csv",
+ "row_count": 6,
+ "columns": ["date", "symbol", "open", "close", "volume", "model_prediction"],
+ "model_hashes": ["a1b2…", "c3d4…"],
+ "voting_strategy": "weighted_average",
+ "weights": {"a1b2…": 3.0, "c3d4…": 1.0},
+ "retrain": {"every_days": 30, "include_train": true, "include_verify": true,
+             "date_column": "date", "blocks": 4},
+ "result_path": "…/infer/result/9f8e….csv",
+ "job_id": "…", "log_path": "log/….ndjson", "duration_ms": 42}
+```
+
+- `result_hash` 是结果文件的 SHA-256，也是文件名；
+- 同一输入 + 同一模型集合 + 同一投票策略 → 同一个结果哈希，不重复写文件；
+- 记录写在 `inference` 表，`GET /v1/workspaces/<name>/inferences` 可分页查看，
+  `…/inferences/<result_hash>` 直接读取结果行；
+- 若输入里已经有 `model_prediction` 列，会拒绝（避免覆盖）。
+
+## 7. 常用错误
+
+| 情况 | 状态码 | `code` |
+| --- | --- | --- |
+| 没提交任何模型，也没给 `model_hashes` | 400 | `kInvalidArgument` |
+| `input_file` 是相对路径 / 越出本工作区 | 400 | `kInvalidArgument` |
+| 缺少模型需要的特征列 | 400 | `kInvalidArgument` |
+| 输入已经有 `model_prediction` | 400 | `kInvalidArgument` |
+| 投票策略未知 / 权重非法 | 400 | `kInvalidArgument` |
+| 显式指定的模型未提交 | 400 | `kInvalidArgument` |
+| 模型哈希不属于本工作区 | 404 | `kNotFound` |
+| 模型文件被删了 | 500 | `kModelLoadFailed` |
+| 预处理重放失败 | 500 | `kPreprocessFailed` |
+
+<Aside type="caution" title="跨工作区不能直接推理">
+  A 工作区的模型哈希在 B 里是 404。每个工作区只使用自己提交的模型，不读取其他工作区的数据或模型。
+</Aside>
+
+## 8. 端到端示例
+
+```bash
+# 训练 + 提交两个模型
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' -d '{
+  "command":"train","args":{"workspace":"demo","algorithms":[
+    {"library":"sklearn","algorithm":"logistic_regression"},
+    {"library":"lightgbm","algorithm":"gbdt"}]}}'
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' \
+     -d '{"command":"commit","args":{"workspace":"demo","mode":"all"}}'
+
+# 加权投票，权重按模型哈希指定
+curl -s -X POST "$BASE/v1/command" -H 'Content-Type: application/json' -d '{
+  "command":"infer","args":{"workspace":"demo","table":"test",
+    "voting_strategy":"weighted_average",
+    "weights":{"<hash-a>":3,"<hash-b>":1}}}'
+
+# 读结果前 5 行
+curl -s "$BASE/v1/workspaces/demo/inferences/<result_hash>?limit=5" | jq '.data.rows'
+```

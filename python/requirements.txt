@@ -1,0 +1,13 @@
+numpy>=2.1
+pandas>=2.2
+scikit-learn>=1.6
+# lightgbm and xgboost are pinned on purpose: the lgbm_text and xgb_json fixtures
+# in contract/fixtures/models were recorded with these versions, and a different
+# one changes both the payload text and the recorded probabilities.
+lightgbm==4.7.0
+xgboost==3.4.1
+torch>=2.6
+holidays>=0.60
+vaderSentiment>=3.3.2
+pytest>=8.3
+pytest-cov>=6.0

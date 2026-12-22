@@ -1,0 +1,28 @@
+{
+  "$schema": "fd-schema/1",
+  "$id": "urn:fakedream:contract:fd-tab:1",
+  "title": "FD-Tab",
+  "description": "The data shape that crosses the script boundary. names drives column order; rows may be ragged and a missing cell is null.",
+  "type": "object",
+  "required": ["names", "kinds", "rows"],
+  "additionalProperties": false,
+  "properties": {
+    "names": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 128}
+    },
+    "kinds": {
+      "type": "object",
+      "additionalProperties": {"enum": ["number", "text", "bool", "datetime"]}
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {"type": ["number", "string", "boolean", "null"]}
+      }
+    }
+  }
+}

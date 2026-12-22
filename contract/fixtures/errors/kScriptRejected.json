@@ -1,0 +1,8 @@
+{
+  "code": "kScriptRejected",
+  "description": "the preprocessing script violates the FD-Lua subset",
+  "http": 400,
+  "number": 2007,
+  "reason": "requires a dataset so a script step can be rejected",
+  "retryable": false
+}

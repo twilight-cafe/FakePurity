@@ -1,0 +1,8 @@
+{
+  "code": "kDeviceUnavailable",
+  "description": "the requested device has no implementation for this algorithm",
+  "http": 409,
+  "number": 2008,
+  "reason": "requires a GPU-only algorithm on a CPU host",
+  "retryable": false
+}

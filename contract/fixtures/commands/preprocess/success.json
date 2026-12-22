@@ -1,0 +1,16 @@
+{
+  "args": {
+    "action": "catalog",
+    "workspace": "default"
+  },
+  "command": "preprocess",
+  "expect": {
+    "has": [
+      "steps",
+      "python",
+      "window"
+    ],
+    "ok": true,
+    "status": 200
+  }
+}

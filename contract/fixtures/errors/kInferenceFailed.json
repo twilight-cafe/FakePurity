@@ -1,0 +1,8 @@
+{
+  "code": "kInferenceFailed",
+  "description": "inference could not score the input",
+  "http": 422,
+  "number": 2004,
+  "reason": "requires a model that cannot score its input",
+  "retryable": false
+}

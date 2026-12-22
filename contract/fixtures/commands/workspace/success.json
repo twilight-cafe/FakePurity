@@ -1,0 +1,15 @@
+{
+  "args": {
+    "action": "create",
+    "name": "alpha"
+  },
+  "command": "workspace",
+  "expect": {
+    "contains": {
+      "is_default": false,
+      "name": "alpha"
+    },
+    "ok": true,
+    "status": 200
+  }
+}

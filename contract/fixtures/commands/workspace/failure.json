@@ -1,0 +1,13 @@
+{
+  "args": {
+    "action": "show",
+    "name": "ghost"
+  },
+  "command": "workspace",
+  "expect": {
+    "error": "kNotFound",
+    "message": "workspace 'ghost' does not exist",
+    "ok": false,
+    "status": 404
+  }
+}

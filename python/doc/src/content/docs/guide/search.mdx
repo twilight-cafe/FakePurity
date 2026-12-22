@@ -1,0 +1,148 @@
+---
+title: 超参搜索
+description: 七种策略、默认搜索空间、选项校验、打分方向与结果解读。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+`hyper-search` 只做一件事：在给定预算内反复调用与 `train` 完全相同的训练路径，用**验证集**上的
+一个指标打分，最后只保留获胜模型（标记 `is_best=true`）。
+
+## 1. 七种策略
+
+| 策略 | 机制 | 适合 |
+| --- | --- | --- |
+| `random` | 独立均匀采样 | 基线、维度多、预算小 |
+| `grid` | 在离散格点上做笛卡尔积，按种子打乱后截断到预算 | 参数少、想要确定性覆盖 |
+| `bayesian` | **TPE 贝叶斯优化**：把已完成试验按得分取前 25% 作为“好”密度 `l(x)`，其余作为“差”密度 `g(x)`，用高斯 KDE 拟合后最大化 `l(x)/g(x)` 选下一个点 | 预算中等、希望少试错 |
+| `annealing` | 单链模拟退火，单位立方体内高斯邻域 | 连续参数、预算中等 |
+| `annealing-multi` | **耦合模拟退火（CSA）**：多条链共享一个由种群能量离散度导出的接受温度 | 多峰、链容易卡住 |
+| `perpetual-csa` | CSA + **Perpetual Orbit**：每条链带自己的提议半径，停滞放大、改进收缩 | 不想手调温度/半径 |
+| `quantum-annealing` | **量子启发模拟退火**：逐维以二能级基态占据率 `p = ½(1 − T/√(T²+Γ²))` 在「高斯热扰动」与「关于当前最优点的镜像跳跃」之间坍缩，横向场 `Γ` 独立衰减 | 多峰、早期需要跨谷、后期要收敛 |
+
+`bayesian` 在同一单位立方体内工作：先用均匀采样启动，得分试验达到 4 个后开始拟合
+好坏两组密度；候选点来自随机池加上围绕好试验的局部扰动，取 `l(x)/g(x)` 最大者。
+它没有专属选项，`trials` 仍然表示模型拟合次数。
+
+耦合退火的要点：接受温度不是逐链调度，而是每次扫描由各种群能量的标准差乘以 `coupling` 得到。
+一条链冷了会被热的邻居重新拉起来，因此不需要为每条链单独调温。`perpetual-csa` 在此之上把
+「代温度」换成半径轨道，半径在 `[radius_min, radius_max]` 内循环。
+
+`quantum-annealing` 是**经典算法**：`Γ` 只改变提议核的形状，既不是量子模拟器，也不承诺量子加速。
+它只有一个链；每步先抽一个与 `annealing` 完全相同的高斯扰动，再逐维坍缩决定该维是否改为
+「关于当前最优点的镜像」。`Γ=0` 时 `p=0`、不消耗额外随机数，轨迹与 `annealing` 完全相同——
+这条性质被测试逐 trial 钉住，可作为两种策略的对照。
+
+对应论文 *Perpetual Coupled Simulated Annealing for Continuous Optimization*
+（[arXiv:1803.01059](https://arxiv.org/abs/1803.01059)）。
+
+## 2. 默认搜索空间
+
+每个算法的参数表自动变成搜索空间：
+
+- 数值参数：**以默认值为中心、约一个数量级宽**的区间，再被声明的 `minimum` / `maximum` 夹住；
+- 有 `choices` 的参数：枚举；
+- 布尔：两值；
+- 自由字符串（如 `hidden_sizes`）：默认不搜，需显式覆盖。
+
+声明的上下界往往只是安全上限（`n_neighbors` 到 1000、`epochs` 到 5000）。如果直接铺满，
+随机搜索会采样到「邻居数比样本还多」而拟合失败，或者一个试验跑上几个小时。因此默认区间不会
+铺满它们；前端打开某个参数的搜索开关时也使用同一规则，避免把 `tol` 开成 0…1、
+`max_iter` 开成 1…100000。你也可以随时覆盖：
+
+```json
+{"space": {
+  "n_neighbors": {"min": 1, "max": 15, "step": 2},
+  "weights": {"choices": ["uniform", "distance"]},
+  "learning_rate": {"min": 0.001, "max": 0.3, "log": true}
+}}
+```
+
+覆盖规则：`min` + `max`（可选 `step`、`log`），或者非空 `choices`。参数名必须是该算法声明过的，
+否则 400 并列出可搜索的参数。
+
+## 3. 策略选项
+
+```json
+{"options": {"t0": 0.4, "cooling": 0.97, "chains": 4,
+             "reheat": 5, "coupling": 0.5,
+             "radius_min": 0.05, "radius_max": 1.0,
+             "gamma": 0.6, "gamma_min": 1e-6, "tunneling": 0.85}}
+```
+
+| 选项 | 默认 | 约束 |
+| --- | --- | --- |
+| `t0` | 0.3 | ≥ 0 |
+| `tmin` | 1e-4 | ≥ 0 |
+| `cooling` | 0.97 | `(0, 1]` |
+| `chains` | 4 | 整数 ≥ 1 |
+| `reheat` | 5 | 整数 ≥ 1 |
+| `coupling` | 0.5 | ≥ 0 |
+| `radius_min` | 0.05 | ≥ 0 |
+| `radius_max` | 1.0 | > 0 且 ≥ `radius_min` |
+| `gamma` | 0.6 | ≥ 0，初始横向场 |
+| `gamma_min` | 1e-6 | ≥ 0 且 ≤ `gamma`；`gamma=0` 时强制为 0 |
+| `tunneling` | 0.85 | `(0, 1]`，每步场衰减 |
+
+选项在入口一次性校验：`chains="four"`、`cooling=2`、`tmin=-1` 都是 **400**，而不是训练到一半
+才抛 500。未知选项同样 400。
+
+## 4. 打分方向
+
+`metric` 默认 `balanced_accuracy`，可选 `accuracy` / `f1_macro` / `f1_weighted` /
+`precision_macro` / `recall_macro` / `mcc` / `kappa` / `roc_auc_ovr` / `log_loss`。
+
+除 `log_loss` 外都是**越大越好**；`log_loss` 越小越好，搜索内部会按最小化处理，
+`best.score` 仍是原始的 `log_loss` 值（不是取负后的数）。
+
+## 5. 预算与停止条件
+
+- `trials`：最多拟合多少个模型（默认 20）；
+- `time_limit_seconds`：到点停止（0 = 不限），可能少于 `trials`；
+- 单个试验失败（参数不合法、数据太少）不会终止搜索，该行记为 `failed` 并继续；
+- 全部试验都失败时返回 `kTrainingFailed`，`detail` 里带上前几个错误。
+
+## 6. 可复现
+
+同一个 `seed` + 同一个空间 → 同一串参数、同一条得分轨迹、同一个获胜模型哈希。网格搜索会按种子
+打乱格点顺序，但预算截断后的集合是确定的。
+
+## 7. 结果
+
+```json
+{"stage": "trained", "strategy": "perpetual-csa", "metric": "balanced_accuracy",
+ "trials": 12,
+ "space": {"strategy": "perpetual-csa", "dimensions": [...]},
+ "best": {"trial": 9, "score": 0.71, "params": {"hidden_size": 32}},
+ "model": {"hash": "9f8e…", "library": "torch", "algorithm": "lstm",
+           "params": {...}, "metrics": {...}, "is_best": true},
+ "history": [{"trial": 0, "score": 0.62, "params": {...}, "error": ""}],
+ "job_id": "...", "log_path": "log/....ndjson", "duration_ms": 8123}
+```
+
+- 每次试验都写一行 `search_trial`，可用 `GET /v1/workspaces/<name>/search?job_id=…` 回放；
+  不带 `job_id` 时返回**最近一次**搜索；
+- 只有获胜模型被持久化为该算法的 `is_best`；其余试验的模型文件也在，但都处于未提交状态，
+  不能参与推理（显式指定哈希也不行），可在评估页删除；
+- `commit mode=best` 会优先选择这些 `is_best` 模型。
+
+## 8. 一个完整的例子
+
+```json
+{"command": "hyper-search", "args": {
+  "workspace": "demo", "library": "lightgbm", "algorithm": "gbdt",
+  "strategy": "perpetual-csa", "trials": 16, "metric": "f1_macro", "seed": 7,
+  "options": {"chains": 4, "coupling": 0.6, "radius_min": 0.05, "radius_max": 0.8},
+  "space": {
+    "n_estimators": {"min": 50, "max": 500, "step": 50},
+    "learning_rate": {"min": 0.01, "max": 0.3, "log": true},
+    "num_leaves": {"min": 8, "max": 64, "step": 8},
+    "subsample": {"min": 0.6, "max": 1.0, "step": 0.1}
+  }
+}}
+```
+
+<Aside type="tip" title="先固定数据切分">
+  搜索的分数来自验证集，验证集又被切分比例决定。比较两次搜索结果之前，先确保切分（尤其是随机
+  切分的 `seed`）一致。
+</Aside>

@@ -1,0 +1,23 @@
+# ===========================================================================
+# FakePurity - attributes
+#
+# Line endings are normalised to LF in the repository.
+# ===========================================================================
+* text=auto eol=lf
+
+# Binary artefacts (the paper and the one committed wheel are tracked).
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.whl binary
+*.tar.gz binary
+*.zip binary
+
+# Generated test data, if any is ever checked in: keep it in the diff but mark
+# it so review tooling does not treat it as hand-written code.
+python/tests/fixtures/generated/** linguist-generated=true

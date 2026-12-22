@@ -1,0 +1,87 @@
+/* Shared page transitions: native cross-document View Transition with a safe fallback. */
+@view-transition {
+  navigation: auto;
+}
+
+@keyframes fd-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes fd-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fd-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fd-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+::view-transition-old(root) {
+  animation: fd-page-out 160ms ease both;
+}
+
+::view-transition-new(root) {
+  animation: fd-page-in 280ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* Internal page/tab changes are faster than whole-page navigation. */
+.sc-page.is-active {
+  animation: fd-panel-in 180ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.bgn-step:not([hidden]) {
+  animation: fd-step-in 180ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.adv-screen.is-switching {
+  animation-duration: 280ms;
+}
+
+/* When native page transitions are available, avoid stacking the old
+   flow arrival animation on top of the root crossfade. */
+@supports (selector(::view-transition-old(root))) {
+  html.is-arriving .fdflow-upload,
+  html.is-arriving .fdflow-steps {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  .sc-page.is-active,
+  .bgn-step:not([hidden]),
+  .adv-screen.is-switching {
+    animation: none;
+  }
+}

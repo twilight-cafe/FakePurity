@@ -1,0 +1,16 @@
+{
+  "commands": [
+    "commit",
+    "config",
+    "config-set",
+    "diagnose",
+    "hyper-search",
+    "infer",
+    "preprocess",
+    "settings",
+    "train",
+    "version",
+    "workspace"
+  ],
+  "schema_version": "2"
+}

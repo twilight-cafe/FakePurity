@@ -1,0 +1,9 @@
+{
+  "names": ["label", "note"],
+  "kinds": {"label": "text", "note": "text"},
+  "rows": [
+    ["up", "first"],
+    ["down", "with, comma"],
+    ["up", null]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "args": {
+    "action": "catalog",
+    "workspace": "default"
+  },
+  "command": "train",
+  "expect": {
+    "has": [
+      "algorithms",
+      "combinations",
+      "libraries",
+      "metrics"
+    ],
+    "ok": true,
+    "status": 200
+  }
+}
