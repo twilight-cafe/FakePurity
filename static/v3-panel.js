@@ -160,8 +160,8 @@
       '<div class="v3-actions"><button class="adv-button adv-button--primary" data-v3-action="upload" type="button">上传</button>' +
       '<span class="v3-note">CSV / TSV / JSON / JSONL / NDJSON / Parquet</span></div></div>' +
       '<div class="v3-section"><div class="v3-section__title">预览</div><div id="v3-preview" class="v3-pre">选择文件后查看列与示例值。</div></div>'
-    window.FD.api.inventory(workspace()).then(function (data) {
-      var files = (data.directories && data.directories.data && data.directories.data.files) || []
+    window.FD.api.files(workspace(), 'data').then(function (data) {
+      var files = data.files || []
       files = files.filter(function (file) { return !file.bookkeeping })
       $('v3-file-list').innerHTML = files.length ? files.map(function (file) {
         var name = file.name.replace(/^data\//, '')

@@ -356,32 +356,27 @@
     if (!backend || !backendWorkspace) return Promise.resolve()
     return Promise.all([
       window.FD.api.workspace(backendWorkspace),
-      window.FD.api.inventory(backendWorkspace),
+      window.FD.api.files(backendWorkspace, 'data'),
       window.FD.api.handoff(backendWorkspace, 'train', 1).catch(function () { return null }),
       window.FD.api.handoff(backendWorkspace, 'verify', 1).catch(function () { return null }),
       window.FD.api.handoff(backendWorkspace, 'test', 1).catch(function () { return null }),
     ]).then(function (pair) {
       var doc = pair[0] || {}
-      var inventory = pair[1] || {}
+      var filesPage = pair[1] || {}
       var handoffTrain = pair[2]
       var handoffVerify = pair[3]
       var handoffTest = pair[4]
-      var dirs = inventory.directories || {}
-      function dirCount(key) {
-        var entry = dirs[key] || {}
-        var files = entry.files || []
-        return files.filter(function (file) { return !file.bookkeeping }).length
-      }
-      var dataFiles = (dirs.data && dirs.data.files) || []
-      var handoffFiles = (dirs.preprocessed && dirs.preprocessed.files) || []
-      var modelCount = dirCount('models')
+      var dataFiles = (filesPage.files || []).filter(function (file) { return !file.bookkeeping })
+      var counts = doc.counts || {}
+      var datasetCount = counts.datasets !== undefined ? Number(counts.datasets) : dataFiles.length
+      var modelCount = counts.models !== undefined ? Number(counts.models) : 0
       setText('workspace-stage', doc.stage ? doc.stage.name : '—')
       setText('workspace-stage-label', doc.stage ? doc.stage.summary : '—')
       setText('workspace-card-name', backendWorkspace)
       setText('workspace-card-stage', doc.stage ? doc.stage.summary : '后端工作区')
       setText('progress-workspace', backendWorkspace + ' · 训练')
-      setText('workspace-datasets', String(dataFiles.length))
-      setText('workspace-handoff', String(handoffFiles.filter(function (file) { return /handoff/.test(file.name) }).length))
+      setText('workspace-datasets', String(datasetCount))
+      setText('workspace-handoff', doc.has_handoff ? '1' : '0')
       setText('workspace-models', String(modelCount))
       setText('workspace-shape', dataFiles[0] ? dataFiles[0].name : '—')
       setText('workspace-rows', handoffTrain && handoffVerify && handoffTest
@@ -394,7 +389,7 @@
         ? handoffTrain.total + ' / ' + handoffVerify.total + ' / ' + handoffTest.total
         : '—')
       setText('train-data-label', handoffTrain && handoffTrain.label ? handoffTrain.label : '—')
-      setText('train-data-handoff', handoffFiles.length ? 'preprocessed/handoff.sqlite' : '—')
+      setText('train-data-handoff', doc.has_handoff ? 'preprocessed/handoff.sqlite' : '—')
       state.handoffColumns = handoffTest && handoffTest.columns
         ? handoffTest.columns.map(function (column) { return column.name })
         : []
@@ -421,10 +416,6 @@
     if (node) node.textContent = value
   }
 
-  function isSampleDataset(source) {
-    return /(^|[\\/])sample_ohlcv\.csv$/i.test(String(source || ''))
-  }
-
   function isModelCompatible(model) {
     if (!state.handoffColumns.length) return true
     if (state.handoffJob && model.applied_job && String(model.applied_job) !== state.handoffJob) return false
@@ -435,9 +426,7 @@
   }
 
   function applyModelFilter() {
-    var candidates = (state.allModels || []).filter(function (model) {
-      return !isSampleDataset(model.data_source)
-    })
+    var candidates = state.allModels || []
     if (state.modelBatchFilter) {
       state.models = candidates.filter(function (model) {
         return String(model.applied_job || '') === state.modelBatchFilter
@@ -481,7 +470,6 @@
   function oldModelBatches() {
     var counts = {}
     ;(state.allModels || []).forEach(function (model) {
-      if (isSampleDataset(model.data_source)) return
       var key = String(model.applied_job || '')
       if (!key) return
       var entry = counts[key] || (counts[key] = { job: key, models: 0, committed: 0 })
@@ -501,7 +489,7 @@
     var batches = oldModelBatches()
     var current = state.handoffJob || ''
     var currentCount = (state.allModels || []).filter(function (model) {
-      return !isSampleDataset(model.data_source) && isModelCompatible(model)
+      return isModelCompatible(model)
     }).length
     select.innerHTML = '<option value="">当前交接库（' + currentCount + ' 个兼容模型）</option>' +
       batches.map(function (batch) {
@@ -536,7 +524,7 @@
 
   function loadBackendModels() {
     if (!backend || !backendWorkspace) return Promise.resolve([])
-    return window.FD.api.models(backendWorkspace).then(function (data) {
+    return window.FD.api.modelsAll(backendWorkspace).then(function (data) {
       state.allModels = (data.models || []).map(window.FD.normalizeModel)
       applyModelFilter()
       var focus = state.models.filter(function (model) { return model.committed })[0] || state.models[0]
@@ -1565,6 +1553,7 @@
       var latest = (data.inferences || [])[0]
       if (!latest) return
       if (source) source.textContent = 'infer/result/' + String(latest.result_hash || '').slice(0, 8)
+      if (latest.row_count !== undefined) setText('infer-rows', String(latest.row_count))
       return window.FD.api.inferenceRows(backendWorkspace, latest.result_hash).then(function (result) {
         var rows = result.rows || []
         var columns = result.columns || []
@@ -2420,12 +2409,14 @@
         showcaseTimer = window.setTimeout(function () {
           window.location.replace('../showcase/index.html?mode=advanced')
         }, 1600)
-        document.addEventListener('click', function () {
-          if (showcaseTimer) {
-            window.clearTimeout(showcaseTimer)
-            showcaseTimer = 0
-          }
-        }, { once: true })
+        window.setTimeout(function () {
+          document.addEventListener('click', function () {
+            if (showcaseTimer) {
+              window.clearTimeout(showcaseTimer)
+              showcaseTimer = 0
+            }
+          }, { once: true })
+        }, 0)
       }
     }
     void next.offsetWidth
@@ -3301,10 +3292,14 @@
       window.FD.ensureWorkspace(name, desc.value).then(function () {
         backendWorkspace = name
         window.FD.setWorkspace(name, desc.value)
-        return Promise.all([loadBackendCatalog(), loadBackendModels()])
+        return Promise.all([
+          loadBackendCatalog(),
+          loadBackendModels(),
+          loadBackendWorkspaceSummary(),
+        ])
       }).then(function () {
-        reveal()
         setBackendStatus('后端已连接 · ' + name)
+        reveal()
         refreshWorkspaceOptions(name)
       }).catch(function (error) {
         setBackendStatus('创建失败：' + backendErrorMessage(error))

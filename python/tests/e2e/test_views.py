@@ -45,6 +45,10 @@ def test_read_only_views_and_events(client, service):
     assert len(data["items"]) == 5
     assert data["date_field"] == "date" and data["label_field"] == "next_day_up"
     assert data["items"][0]["split"] == "train"
+    status, payload, _ = client.get("/v1/history", workspace="demo", limit=6, offset=42)
+    page = payload["data"]
+    assert page["total"] == 75 and page["offset"] == 42
+    assert [item["split"] for item in page["items"]] == ["train"] * 3 + ["verify"] * 3
     status, payload, _ = client.get(
         "/v1/history", workspace="demo", start_date="2024-01-01", end_date="2024-01-05"
     )
@@ -82,6 +86,7 @@ def test_read_only_views_and_events(client, service):
     status, payload, _ = client.get("/v1/workspaces/demo/handoff", table="train", limit=3)
     data = payload["data"]
     assert data["has_handoff"] is True and data["total"] == 45
+    assert data["label"] == "next_day_up"
     assert len(data["rows"]) == 3
     assert data["columns"][0]["name"] == "date"
     status, payload, _ = client.get("/v1/workspaces/demo/handoff", table="nope")

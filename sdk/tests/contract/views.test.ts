@@ -247,6 +247,7 @@ describe('DataResource', () => {
       workspace: 'demo',
       has_handoff: true,
       source_job: 'job-1',
+      label: 'next_day_up',
       tables: ['train', 'verify', 'test'],
       table: 'test',
       columns: [{ name: 'date', kind: 'datetime' }],

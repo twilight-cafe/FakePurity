@@ -218,20 +218,55 @@
     })
   }
 
-  function historyAll(workspace) {
+  function handoffHistory(workspace, split) {
+    var base = workspacePath(workspace, '/handoff') + '?table=' + encodeURIComponent(split)
     var items = []
     function page(offset) {
-      return request('/v1/history?workspace=' + encodeURIComponent(workspace) +
-        '&limit=100&offset=' + offset).then(function (data) {
-        var rows = data.items || []
-        items = items.concat(rows)
-        if (rows.length === 100 && items.length < (data.total || items.length)) {
-          return page(offset + rows.length)
-        }
-        return { items: items }
+      return request(base + '&limit=5000&offset=' + offset).then(function (data) {
+        var rows = data.rows || []
+        rows.forEach(function (row) {
+          var item = Object.assign({}, row)
+          item.split = split
+          items.push(item)
+        })
+        var total = Number(data.total !== undefined ? data.total : items.length)
+        if (rows.length && items.length < total) return page(items.length)
+        return items
       })
     }
-    return page(0).catch(function () { return { items: [] } })
+    return page(0)
+  }
+
+  function historyAll(workspace) {
+    return Promise.all(['train', 'verify', 'test'].map(function (split) {
+      return handoffHistory(workspace, split).catch(function () { return [] })
+    })).then(function (groups) {
+      var items = []
+      groups.forEach(function (group) { items = items.concat(group) })
+      return { items: items }
+    }).catch(function () { return { items: [] } })
+  }
+
+  function modelsAll(workspace) {
+    var base = workspacePath(workspace, '/models')
+    var items = []
+    function page(offset) {
+      return request(base + '?limit=500&offset=' + offset).then(function (data) {
+        var rows = data.models || []
+        items = items.concat(rows)
+        var total = data.matched !== undefined ? Number(data.matched) : Number(data.count || items.length)
+        if (rows.length && items.length < total) return page(items.length)
+        return {
+          count: data.count,
+          committed_count: data.committed_count,
+          matched: total,
+          offset: 0,
+          limit: items.length,
+          models: items,
+        }
+      })
+    }
+    return page(0)
   }
 
   function baselineMetrics(history, algorithm) {
@@ -267,7 +302,7 @@
 
   function showcaseCompat(workspace, model) {
     return Promise.all([
-      api.models(workspace),
+      api.modelsAll(workspace),
       historyAll(workspace),
       api.handoff(workspace, 'train', 1).catch(function () { return null }),
       api.handoff(workspace, 'verify', 1).catch(function () { return null }),
@@ -389,6 +424,10 @@
     },
     models: function (workspace, query) {
       return request(workspacePath(workspace, '/models') + (query ? '?' + query : ''))
+    },
+    modelsAll: function (workspace) { return modelsAll(workspace) },
+    files: function (workspace, target) {
+      return request(workspacePath(workspace, '/files') + '?target=' + encodeURIComponent(target || 'data'))
     },
     evaluation: function (workspace, hash, split) {
       return request(workspacePath(workspace, '/models/' + encodeURIComponent(hash) + '/evaluation') +

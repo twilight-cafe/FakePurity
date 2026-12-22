@@ -13,6 +13,8 @@
   var workspace = 'beginner'
   var uploadedName = 'sample_ohlcv.csv'
   var splitMode = 'column'
+  var sampleRows = 0
+  var sampleCounts = null
 
   var meta = [
     { index: 1, label: '上传数据', rot: 0 },
@@ -77,6 +79,32 @@
     return isFinite(number) ? (number * 100).toFixed(1) + '%' : '—'
   }
 
+  function parseSampleCounts(text) {
+    var lines = String(text || '').split(/\r?\n/).filter(function (line) { return line.trim() })
+    if (lines.length < 2) return null
+    var header = lines[0].split(',')
+    var index = header.indexOf('part')
+    if (index < 0) return null
+    var counts = { train: 0, verify: 0, test: 0 }
+    lines.slice(1).forEach(function (line) {
+      var key = (line.split(',')[index] || '').trim().toLowerCase()
+      if (counts[key] !== undefined) counts[key] += 1
+    })
+    sampleRows = lines.length - 1
+    return counts
+  }
+
+  function updateSplitCounts() {
+    if (!sampleRows) return
+    if (splitMode === 'random') {
+      var train = Math.floor(sampleRows * 0.7)
+      var verify = Math.floor(sampleRows * 0.15)
+      setSplitCounts({ train: train, verify: verify, test: sampleRows - train - verify })
+    } else if (sampleCounts) {
+      setSplitCounts(sampleCounts)
+    }
+  }
+
   async function loadSample() {
     var status = document.getElementById('bgn-upload-status')
     var button = document.getElementById('bgn-demo')
@@ -91,11 +119,13 @@
       window.FD.setWorkspace(workspace, '入门模式示例工作区')
       var response = await fetch('../demo/sample_ohlcv.csv', { cache: 'no-store' })
       if (!response.ok) throw new Error('示例 CSV 不存在')
-      var blob = await response.blob()
-      var file = new File([blob], 'sample_ohlcv.csv', { type: 'text/csv' })
+      var text = await response.text()
+      sampleCounts = parseSampleCounts(text)
+      var file = new File([text], 'sample_ohlcv.csv', { type: 'text/csv' })
       var uploaded = await window.FD.api.upload(workspace, file, 'data', true)
       uploadedName = uploaded.name || file.name
       status.textContent = '已上传 ' + uploadedName + ' · ' + uploaded.bytes + ' 字节'
+      updateSplitCounts()
       showStep(2)
     } catch (error) {
       status.textContent = '上传失败：' + (window.FD.errorText ? window.FD.errorText(error) : error.message)
@@ -140,12 +170,20 @@
         seed: 0,
       })
       var models = (trained && trained.models) || []
+      var hashes = models.map(function (model) { return model.hash })
       setProgress(78, '提交模型')
-      if (models.length) {
+      if (hashes.length) {
         await window.FD.api.command('commit', {
           workspace: workspace,
           mode: 'hashes',
-          model_hashes: models.map(function (model) { return model.hash }),
+          model_hashes: hashes,
+        })
+        setProgress(90, '生成测试结果')
+        await window.FD.api.command('infer', {
+          workspace: workspace,
+          table: 'test',
+          model_hashes: hashes,
+          voting_strategy: 'single',
         })
       }
       setProgress(100, '完成')
@@ -177,6 +215,7 @@
           other.classList.remove('is-selected')
         })
         button.classList.add('is-selected')
+        updateSplitCounts()
       })
     })
     document.getElementById('bgn-train').addEventListener('click', runBackendTraining)

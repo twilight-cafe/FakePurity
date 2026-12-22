@@ -1,6 +1,7 @@
 numpy>=2.1
 pandas>=2.2
-scikit-learn>=1.6
+# 1.8 deprecates LogisticRegression's penalty/n_jobs arguments and 1.10 removes them.
+scikit-learn>=1.6,<1.8
 # lightgbm and xgboost are pinned on purpose: the lgbm_text and xgb_json fixtures
 # in contract/fixtures/models were recorded with these versions, and a different
 # one changes both the payload text and the recorded probabilities.

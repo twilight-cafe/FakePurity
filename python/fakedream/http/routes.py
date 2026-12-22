@@ -717,6 +717,7 @@ def _handoff(ctx: AppContext, request: Request) -> dict[str, Any]:
             "workspace": paths.name,
             "has_handoff": False,
             "source_job": "",
+            "label": "",
             "tables": [],
             "table": table,
             "columns": [],
@@ -735,10 +736,12 @@ def _handoff(ctx: AppContext, request: Request) -> dict[str, Any]:
     rows = [
         _row_document(data, index) for index in range(offset, min(offset + limit, data.row_count))
     ]
+    meta = read_meta(paths.handoff)
     return {
         "workspace": paths.name,
         "has_handoff": True,
-        "source_job": read_meta(paths.handoff).get("source_job", ""),
+        "source_job": meta.get("source_job", ""),
+        "label": meta.get("label", ""),
         "tables": available,
         "table": table,
         "columns": [
@@ -972,35 +975,51 @@ def _history(ctx: AppContext, request: Request) -> dict[str, Any]:
     names = [column["name"] for column in columns if column["name"] != "split"]
     items: list[dict[str, Any]] = []
     total = 0
+    cursor = 0
+    page_end = offset + limit
+    bounds: list[Any] = []
     for split in SPLITS:
         if split not in table_names(paths.handoff):
             continue
         table = read_split(paths.handoff, split)
         frame = table.frame
-        mask = pd.Series([True] * table.row_count)
-        if date_field and (start or end):
+        parsed = None
+        if date_field:
             parsed = pd.to_datetime(frame[date_field], errors="coerce", format="mixed")
+            clean = parsed.dropna()
+            if len(clean):
+                bounds.append(clean.min())
+                bounds.append(clean.max())
+        indices: Any = range(table.row_count)
+        if parsed is not None and (start or end):
+            mask = pd.Series([True] * table.row_count)
             if start:
                 mask &= parsed >= _parse_bound(start, "start_date")
             if end:
                 boundary, inclusive = _end_boundary(end)
                 mask &= parsed <= boundary if inclusive else parsed < boundary
-        indices = [index for index, keep in enumerate(mask) if keep]
+            indices = [index for index, keep in enumerate(mask) if keep]
         total += len(indices)
         for index in indices:
-            document = {"split": split}
-            for name in names:
-                document[name] = _json_value(table.frame[name].iloc[index])
-            items.append(document)
-    page = items[offset : offset + limit]
-    bounds = _date_bounds(paths, date_field) if date_field else ("", "")
+            if offset <= cursor < page_end:
+                document = {"split": split}
+                for name in names:
+                    document[name] = _json_value(frame[name].iloc[index])
+                items.append(document)
+            cursor += 1
+    if date_field and bounds:
+        bounds_start = min(bounds).strftime("%Y-%m-%d")
+        bounds_end = max(bounds).strftime("%Y-%m-%d")
+    else:
+        bounds_start = ""
+        bounds_end = ""
     return {
-        "items": page,
+        "items": items,
         "total": total,
         "offset": offset,
         "limit": limit,
-        "start_date": start or bounds[0],
-        "end_date": end or bounds[1],
+        "start_date": start or bounds_start,
+        "end_date": end or bounds_end,
         "date_field": date_field,
         "label_field": label_field,
     }
@@ -1038,21 +1057,6 @@ def _end_boundary(raw: str) -> tuple[pd.Timestamp, bool]:
     if ":" not in cleaned and "T" not in cleaned and " " not in cleaned:
         return value + pd.Timedelta(days=1), False
     return value, True
-
-
-def _date_bounds(paths: Any, field: str) -> tuple[str, str]:
-    values: list[Any] = []
-    for split in SPLITS:
-        if split not in table_names(paths.handoff):
-            continue
-        table = read_split(paths.handoff, split)
-        series = pd.to_datetime(table.frame[field], errors="coerce", format="mixed").dropna()
-        if len(series):
-            values.append(series.min())
-            values.append(series.max())
-    if not values:
-        return "", ""
-    return min(values).strftime("%Y-%m-%d"), max(values).strftime("%Y-%m-%d")
 
 
 # --------------------------------------------------------------------------

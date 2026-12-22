@@ -7,6 +7,14 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
+    watch: {
+      ignored: [
+        '**/node_modules/**',
+        '**/.git/**',
+        '**/.e2e-data/**',
+        '**/.e2e-artifacts/**',
+      ],
+    },
   },
   build: {
     target: 'es2022',

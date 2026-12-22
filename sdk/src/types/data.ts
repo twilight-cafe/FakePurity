@@ -1,7 +1,7 @@
 import type { JsonObject, PageMeta, PaginationParams } from './common';
 import type { SplitName } from './models';
 export interface HandoffColumn { name: string; kind: string; }
-export interface HandoffPage extends PageMeta { workspace: string; has_handoff: boolean; source_job: string; tables: SplitName[]; table: SplitName; columns: HandoffColumn[]; total: number; rows: JsonObject[]; }
+export interface HandoffPage extends PageMeta { workspace: string; has_handoff: boolean; source_job: string; label: string; tables: SplitName[]; table: SplitName; columns: HandoffColumn[]; total: number; rows: JsonObject[]; }
 export interface HandoffOptions extends PaginationParams { table?: SplitName; }
 export interface DatasetColumn { name: string; kind: string; distinct: string[]; distinct_truncated: boolean; nulls: number; }
 export interface DatasetProbe { workspace: string; name: string; rows_sampled: number; rows_requested: number; columns: DatasetColumn[]; }
